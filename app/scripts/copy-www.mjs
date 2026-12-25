@@ -20,7 +20,7 @@ for (const item of ITEMS) {
 // aux cadres autorisés, seulement dans la copie (la politique de sécurité du site ne change pas).
 const index = join(www, 'index.html');
 const html = readFileSync(index, 'utf8');
-const patched = html.replace("frame-src 'self' ", "frame-src 'self' https://rodtrip2.github.io ");
+const patched = html.replace("frame-src 'self' ", "frame-src 'self' https://mes-reperes.github.io ");
 if (patched === html) throw new Error("Politique de sécurité (frame-src) introuvable dans index.html");
 writeFileSync(index, patched);
 console.log(`Site copié dans ${www}`);

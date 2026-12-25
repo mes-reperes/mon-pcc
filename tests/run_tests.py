@@ -481,8 +481,8 @@ def native_app_adaptations(ctx, page, errors):
     assert shared['files'][0].endswith('.json')
     p.goto(BASE + '#/partager')
     p.wait_for_timeout(300)
-    assert 'rodtrip2.github.io/mon-pcc' in p.inner_text('#app')
-    assert p.evaluate("import('./js/exercises.js').then(m => m.BOUSSOLE_BASE)") == 'https://rodtrip2.github.io/ma-boussole-bien-etre/'
+    assert 'mes-reperes.github.io/mon-pcc' in p.inner_text('#app')
+    assert p.evaluate("import('./js/exercises.js').then(m => m.BOUSSOLE_BASE)") == 'https://mes-reperes.github.io/ma-boussole-bien-etre/'
     c.close()
 
 
@@ -575,6 +575,124 @@ def update_keeps_other_sites_caches(ctx, page, errors):
         page.wait_for_timeout(100)
     assert 'mon-pcc-v0' not in keys, 'l’ancienne version doit être supprimée'
     assert {'mbb-audios', 'workbox-precache-v2-boussole'} <= set(keys), keys
+
+
+def serve_site(c, moved=True):
+    """Sert le dépôt local aux deux adresses publiques, avec le changement d'adresse activé."""
+    import mimetypes, os
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def handle(route):
+        path = route.request.url.split('#')[0].split('?')[0].split('.github.io/mon-pcc/', 1)[-1] or 'index.html'
+        file = os.path.join(root, path)
+        if not os.path.isfile(file):
+            return route.fulfill(status=404, body='')
+        body = open(file, 'rb').read()
+        if path == 'js/move.js' and moved:
+            import re
+            body = re.sub(rb'MOVED = (false|true)', b'MOVED = true', body)
+        route.fulfill(body=body, content_type=mimetypes.guess_type(file)[0] or 'text/plain')
+    c.route('https://*.github.io/mon-pcc/**', handle)
+
+
+OLD, NEW = 'https://rodtrip2.github.io/mon-pcc/', 'https://mes-reperes.github.io/mon-pcc/'
+
+
+def move_context(ctx, errors, opts=FR, **kw):
+    c = ctx.browser.new_context(**opts, viewport={'width': 390, 'height': 844}, service_workers='block', accept_downloads=True, **kw)
+    serve_site(c)
+    p = c.new_page()
+    p.on('pageerror', lambda e: errors.append(str(e)))
+    return c, p
+
+
+def put_plan(p, data):
+    p.goto(OLD + '#/demenagement')
+    p.evaluate('p => localStorage.setItem("monpcc.v1", p)', json.dumps({'plan': {
+        'version': 1, 'updated': '2026-10-20T10:00:00.000Z', 'contentUpdated': '2026-10-20T10:00:00.000Z', 'data': data}}))
+    p.goto('about:blank')
+    p.goto(OLD)
+
+
+@test
+def old_address_redirects_without_plan(ctx, page, errors):
+    c, p = move_context(ctx, errors)
+    p.goto(OLD + '#/crise')
+    p.wait_for_url(NEW + '#/crise')
+    put_plan(p, {'version': 'adulte', 'difficultes': ['x']})
+    p.wait_for_timeout(500)
+    assert p.url.startswith(OLD), 'jamais de redirection quand un plan existe'
+    assert p.is_visible('#demenagement-info')
+    p.goto(OLD + '#/crise')
+    assert p.url.startswith(OLD), 'l’écran de crise reste accessible'
+    c.close()
+
+
+@test
+def plan_moves_to_new_address(ctx, page, errors):
+    """Transfert direct (FR/EN, adulte/ado) : plan nettoyé, fichiers compris, ancienne copie gardée puis effaçable."""
+    for opts, version in ((FR, 'adulte'), (EN, 'ado')):
+        c, p = move_context(ctx, errors, opts)
+        put_plan(p, {'version': version, 'difficultes': ['Angoisse'], 'boiteOutils': [
+            {'kind': 'lien', 'url': 'javascript:alert(1)', 'title': 'piège'}, {'kind': 'audio', 'file': 'm1', 'title': 'Mer'}]})
+        p.evaluate("import('./js/media.js').then(m => m.put(new Blob(['abc'], { type: 'audio/mpeg' }), 'm1'))")
+        p.click('#demenagement-info a')
+        with c.expect_page() as pop:
+            p.click('[data-act=move-send]')
+        n = pop.value
+        n.on('pageerror', lambda e: errors.append(str(e)))
+        n.click('[data-act=move-accept]')
+        n.wait_for_selector('.progress-card')
+        n.goto(NEW + '#/plan')
+        assert 'Angoisse' in n.inner_text('.doc')
+        got = n.evaluate('JSON.parse(localStorage.getItem("monpcc.v1")).plan.data.boiteOutils')
+        assert [i['kind'] for i in got] == ['audio'], got
+        assert n.evaluate("import('./js/media.js').then(m => m.get('m1')).then(b => b.text())") == 'abc'
+        p.wait_for_url(OLD + '#/moved')
+        assert p.evaluate('!!localStorage.getItem("monpcc.v1")'), 'l’ancienne copie reste'
+        p.goto(OLD + '#/')
+        p.click('[data-act=wipe]')
+        p.click('#modal button[value=ok]')
+        p.wait_for_timeout(300)
+        p.goto('about:blank')
+        p.goto(OLD)
+        p.wait_for_url(NEW + '*')
+        c.close()
+
+
+@test
+def protected_plan_moves_encrypted(ctx, page, errors):
+    c, p = move_context(ctx, errors)
+    put_plan(p, {'version': 'adulte', 'difficultes': ['Angoisse']})
+    p.evaluate("""async () => { const s = await import('./js/storage.js'); await s.protect(s.loadPlain(), 'secret12'); }""")
+    p.goto('about:blank')
+    p.goto(OLD + '#/demenagement')
+    with c.expect_page() as pop:
+        p.click('[data-act=move-send]')
+    n = pop.value
+    n.click('[data-act=move-accept]')
+    n.wait_for_url(NEW + '#/')
+    n.wait_for_selector('input[name=code]')
+    assert 'Angoisse' not in n.evaluate('localStorage.getItem("monpcc.v1")')
+    n.fill('input[name=code]', 'secret12')
+    n.press('input[name=code]', 'Enter')
+    n.wait_for_selector('.progress-card')
+    assert n.evaluate('localStorage.getItem("monpcc.aNettoyer")') is None
+    n.goto(NEW + '#/plan')
+    assert 'Angoisse' in n.inner_text('.doc')
+    c.close()
+
+
+@test
+def move_is_off_elsewhere(ctx, page, errors):
+    """Aucun effet hors de l'ancienne adresse."""
+    c, p = move_context(ctx, errors)
+    p.goto(NEW)
+    p.click('[data-act=start][data-v=adulte]')
+    assert p.url.startswith(NEW) and p.locator('#demenagement-info').count() == 0
+    p.goto(NEW + '#/recevoir')
+    assert 'sauvegarde' in p.inner_text('#app')
+    c.close()
 
 
 def main():

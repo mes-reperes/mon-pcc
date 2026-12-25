@@ -7,7 +7,7 @@ Ce dossier « emballe » le site Mon PCC dans une application avec [Capacitor](h
 `js/native.js` ne fait rien sur le site. Dans l'application, il :
 
 - remplace le téléchargement et le partage de fichiers (PDF, sauvegarde, carte, fichier agenda) par le menu de partage du téléphone, car la vue web ne sait pas les faire. Les fichiers sont écrits dans le cache privé de l'application et effacés au démarrage suivant ;
-- utilise l'adresse publique du site (`https://rodtrip2.github.io/mon-pcc/`) pour le QR code, la carte et les exercices de Ma boussole bien-être ;
+- utilise l'adresse publique du site (`https://mes-reperes.github.io/mon-pcc/`) pour le QR code, la carte et les exercices de Ma boussole bien-être ;
 - n'installe pas de service worker et masque la proposition d'installation (les fichiers sont déjà sur le téléphone).
 
 Limites connues :

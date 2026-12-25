@@ -41,6 +41,7 @@ un·e professionnel·le qui l’accompagne et, si elle le souhaite, ses proches.
 - **Carte de crise** (même page) : carte 85 × 55 mm pour le portefeuille (« J’ai un plan de crise conjoint », où le trouver, personne à prévenir, soignant référent), sans information de santé ; image ou PDF à imprimer.
 - **Installation** : bandeau proposé sur smartphone (« Plus tard » = 30 jours, « Ne plus proposer » = définitif, réactivable dans les Réglages), aussi accessible depuis le menu.
 - **Partager l’application** (menu) : lien, QR code en plein écran, carte JPG et planche A4 de 10 cartes 85 × 55 mm en PDF, générés sur l’appareil. Seule l’adresse de l’application est partagée, jamais le plan.
+- **Changement d’adresse** : sur l’ancienne adresse, redirection des nouvelles personnes et transfert du plan sur l’appareil, sans serveur (`js/move.js`, à activer avec `MOVED`).
 - **Hors connexion** une fois installée.
 - **Guide d’installation** (`#/installer`) : iPhone et iPad (Safari, menu Partager, sauvegarde à exporter avant d’installer si le plan a été commencé dans Safari), Android ; accessible depuis le bandeau (« Guide pas à pas ») et les Réglages.
 - **Application Android** (APK) construite à partir du site, et projet iOS prêt (non publié sur l’App Store pour le moment) : voir [app/README.md](app/README.md).

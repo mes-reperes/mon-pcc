@@ -486,6 +486,97 @@ def native_app_adaptations(ctx, page, errors):
     c.close()
 
 
+@test
+def backup_reminder(ctx, page, errors):
+    """Rappel de sauvegarde : absent d'un plan à peine commencé, clos par l'export, masquable et réaffichable."""
+    seed(page, {'version': 'adulte', 'difficultes': ['x']})
+    assert page.locator('#rappel-sauvegarde').count() == 0, 'pas de rappel pour un plan à peine commencé'
+    data = {'version': 'adulte', 'difficultes': ['x'], 'declencheurs': ['y'], 'strategies': {'moi': ['z']}}
+    seed(page, data)
+    assert page.is_visible('#rappel-sauvegarde')
+    page.click('[data-act=backup-later]')
+    assert page.locator('#rappel-sauvegarde').count() == 0
+    page.wait_for_timeout(500)
+    page.goto(BASE + '#/reglages')
+    assert 'Rappel de sauvegarde' in page.inner_text('#avertissements')
+    page.click('[data-act=warnings-reset]')
+    page.goto(BASE + '#/plan')
+    bk = json.loads(download(page, lambda: page.click('#rappel-sauvegarde [data-act=export]')))
+    assert bk['plan']['data']['suivi']['sauvegarde']
+    assert page.locator('#rappel-sauvegarde').count() == 0
+    page.goto(BASE + '#/reglages')
+    assert 'Dernière sauvegarde' in page.inner_text('#sauvegarde')
+    # modifié plus de 7 jours après la dernière sauvegarde
+    seed(page, {**data, 'suivi': {'sauvegarde': '2026-10-01T10:00:00.000Z'}})
+    page.goto(BASE + '#/')
+    assert 'depuis ma dernière sauvegarde' in page.inner_text('#rappel-sauvegarde')
+
+
+@test
+def share_again_reminder(ctx, page, errors):
+    """Rappel de transmettre à nouveau : seulement si le contenu change après la diffusion (adulte et ado, FR et EN)."""
+    for opts, version, word in ((FR, 'adulte', 'Mon plan a changé'), (FR, 'ado', 'Mon plan a changé'), (EN, 'adulte', 'My plan has changed')):
+        c = ctx.browser.new_context(**opts, viewport={'width': 390, 'height': 844}, accept_downloads=True)
+        p = c.new_page()
+        p.on('pageerror', lambda e: errors.append(str(e)))
+        seed(p, {'version': version, 'difficultes': ['x'], 'transmis': [{'nom': 'Dr Martin <b>', 'lien': 'psychiatre'}]})
+        assert p.locator('#rappel-diffusion').count() == 0, 'rien à signaler sans changement'
+        for r in ROUTES[2:5] + ['#/']:
+            p.goto(BASE + r)
+            p.wait_for_timeout(100)
+        assert p.locator('#rappel-diffusion').count() == 0, 'ouvrir une étape n’est pas un changement'
+        p.goto(BASE + '#/etape/2')
+        p.fill('#free-_', 'Insomnie')
+        p.click('form.free button')
+        p.goto(BASE + '#/')
+        txt = p.inner_text('#rappel-diffusion')
+        assert word in txt and 'Dr Martin <b>' in txt, txt
+        p.click('[data-act=share-hide]')
+        assert p.locator('#rappel-diffusion').count() == 0
+        p.goto(BASE + '#/etape/2')
+        p.fill('#free-_', 'Fatigue')
+        p.click('form.free button')
+        p.goto(BASE + '#/plan')
+        p.click('[data-act=pdf-save]')
+        p.check('input[value=none]')
+        download(p, lambda: p.click('#modal button[value=ok]'))
+        p.goto(BASE + '#/')
+        assert p.is_visible('#rappel-diffusion'), 'un nouveau PDF ne clôt pas le rappel'
+        p.click('[data-act=share-done]')
+        assert p.locator('#rappel-diffusion').count() == 0
+        p.wait_for_timeout(500)
+        p.reload()
+        assert p.locator('#rappel-diffusion').count() == 0
+        c.close()
+
+
+@test
+def reminders_do_not_invalidate_signatures(ctx, page, errors):
+    seed(page, {'version': 'adulte', 'difficultes': ['Angoisse'],
+                'signature': {'signataires': [{'nom': 'Léa', 'sig': 'data:image/png;base64,iVBORw0KGgo=',
+                                               'signedAt': '2026-10-21T10:00:00.000Z'}]}})
+    download(page, lambda: page.click('[data-act=export]'))
+    page.goto(BASE + '#/etape/13')
+    assert page.locator('.sig-stale').count() == 0
+
+
+@test
+def update_keeps_other_sites_caches(ctx, page, errors):
+    """Une mise à jour de Mon PCC ne doit pas effacer les pages hors connexion de Ma boussole (même adresse)."""
+    page.goto(BASE)
+    page.evaluate("""async () => {
+        for (const k of ['mon-pcc-v0', 'mbb-audios', 'workbox-precache-v2-boussole']) await caches.open(k);
+        await navigator.serviceWorker.register('sw.js');
+    }""")
+    for _ in range(50):
+        keys = page.evaluate('caches.keys()')
+        if 'mon-pcc-v0' not in keys:
+            break
+        page.wait_for_timeout(100)
+    assert 'mon-pcc-v0' not in keys, 'l’ancienne version doit être supprimée'
+    assert {'mbb-audios', 'workbox-precache-v2-boussole'} <= set(keys), keys
+
+
 def main():
     failed = 0
     with sync_playwright() as pw:

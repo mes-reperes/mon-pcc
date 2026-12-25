@@ -302,6 +302,7 @@ function renderHome() {
         <a class="btn ${next >= 0 ? 'btn-secondary' : 'btn-primary'}" href="#/plan">${tr('Voir, imprimer ou envoyer mon plan', 'View, print or send my plan')}</a>
       </div>
     </section>
+    ${remindersHTML()}
     <section class="card">
       <h2>${tr('Les étapes', 'The steps')}</h2>
       ${stepsListHTML()}
@@ -514,7 +515,8 @@ function finalHTML(step) {
         </div><div class="item-tools"><button type="button" class="icon icon-del" data-act="del" data-g="_" data-i="${idx}" aria-label="${tr('Supprimer', 'Delete')}">✕</button></div></li>`).join('')}</ol>` : `<p class="muted empty">${tr('Personne pour l’instant.', 'No one yet.')}</p>`}
       <button type="button" class="btn btn-secondary btn-sm" data-act="empty" data-g="_">${tr('+ Ajouter un·e signataire', '+ Add a signatory')}</button>
     </section>
-    ${(plan.data.versions || []).length ? `<p class="center"><a class="btn btn-ghost btn-sm" href="#/versions">🔄 ${tr('Versions signées et changements', 'Signed versions and changes')} (${plan.data.versions.length})</a></p>` : ''}`;
+    ${(plan.data.versions || []).length ? `<p class="center"><a class="btn btn-ghost btn-sm" href="#/versions">🔄 ${tr('Versions signées et changements', 'Signed versions and changes')} (${plan.data.versions.length})</a></p>` : ''}
+    ${(plan.data.versions || []).length ? remindersHTML() : ''}`;
 }
 
 function modifiedAfterSigning() {
@@ -2086,6 +2088,7 @@ function renderPlan() {
     ${refused && !alt ? `<div class="warn" role="status"><strong>${tr('À compléter :', 'To complete:')}</strong> ${tr('j’ai indiqué des soins à éviter sans proposer d’alternative.', 'I have listed care to avoid without suggesting an alternative.')} <a href="#/etape/${STEPS.findIndex((s) => s.id === 'alternatives')}">${tr('Compléter les alternatives', 'Add alternatives')}</a></div>` : ''}
     ${modifiedAfterSigning() ? `<div class="warn no-print" role="status"><strong>${tr('Le plan a été modifié après certaines signatures', 'The plan was changed after some signatures')}</strong>${tr(' : elles ne figurent plus sur l’impression ni sur le PDF.', ': they no longer appear on the printout or the PDF.')} <a href="#/etape/${STEPS.length - 1}">${tr('Signer à nouveau', 'Sign again')}</a>${(plan.data.versions || []).length ? ` · <a href="#/versions">${tr('Voir ce qui a changé', 'See what changed')}</a>` : ''}</div>` : ''}
     ${(plan.data.versions || []).length ? `<p class="no-print small"><a href="#/versions">🔄 ${tr('Versions signées et changements', 'Signed versions and changes')} (${plan.data.versions.length})</a></p>` : ''}
+    ${remindersHTML()}
     <section class="card actions no-print">
       <h2>${tr('Imprimer, enregistrer, envoyer', 'Print, save, send')}</h2>
       <p class="muted">${tr('Rien ne part sans mon accord. Je choisis à qui j’envoie mon plan et par quel moyen.', 'Nothing is sent without my consent. I choose who I send my plan to, and how.')}</p>
@@ -2460,7 +2463,7 @@ function renderTalk() {
 
 /** Contenu du plan sans les signatures dessinées ni les fichiers (pour l'archive) */
 function contentData(d) {
-  const { signature, carte, versions, dossiers, masquerNoteMineur, boiteOutils, notes, rappel, ecranVerrouille, alerte, ...rest } = d;
+  const { signature, carte, versions, dossiers, masquerNoteMineur, boiteOutils, notes, rappel, ecranVerrouille, alerte, suivi: _suivi, ...rest } = d;
   const copy = JSON.parse(JSON.stringify(rest));
   copy.boiteOutils = (boiteOutils || []).map(({ kind, title, text, author, url, ex, photos }) => ({ kind, title, text, author, url, ex, photos: photos ? photos.map(() => ({})) : undefined }));
   copy.signature = { lieu: signature?.lieu || '', date: signature?.date || '' };
@@ -2553,6 +2556,100 @@ function renderVersions(arg) {
     <div class="nav-bottom"><a class="btn btn-ghost" href="#/plan">${tr('← Mon plan', '← My plan')}</a></div>`;
 }
 
+/* ---------- rappels : sauvegarde et nouvelle diffusion ----------
+   Dates gardées dans plan.data.suivi (hors contenu signé). Mon PCC n'envoie rien lui-même. */
+
+const BACKUP_AFTER = 7 * 24 * 3600 * 1000; // délai avant de reproposer une sauvegarde après un changement
+const BACKUP_LATER = 30 * 24 * 3600 * 1000; // « Plus tard »
+const suivi = () => (plan.data.suivi ??= {});
+
+/** Empreinte de ce que lisent les destinataires (sans la boîte à outils, les signatures ni la liste des destinataires) */
+function planPrint(data) {
+  const { boiteOutils, signature, transmis, ...rest } = contentData(data);
+  // Les rubriques vides ne comptent pas : ouvrir une étape ne doit pas passer pour un changement
+  const clean = (v) => {
+    if (Array.isArray(v)) { const a = v.map(clean).filter((x) => x !== undefined); return a.length ? a : undefined; }
+    if (v && typeof v === 'object') {
+      const e = Object.keys(v).sort().map((k) => [k, clean(v[k])]).filter(([, x]) => x !== undefined);
+      return e.length ? e : undefined;
+    }
+    return v === '' || v === null || v === undefined || v === false ? undefined : typeof v === 'string' ? v.trim() || undefined : v;
+  };
+  let h = 5381;
+  for (const c of JSON.stringify(clean(rest)) || '') h = (Math.imul(h, 33) ^ c.codePointAt(0)) >>> 0;
+  return h.toString(36);
+}
+
+const recipients = () => (plan.data.transmis || []).filter((r) => r && (r.nom || r.lien));
+
+/** Le plan a-t-il changé depuis qu'une copie a été donnée (ou, à défaut, signée) ? */
+function shareChanged() {
+  const now = planPrint(plan.data);
+  const d = plan.data.suivi?.diffusion;
+  if (d) return d.empreinte !== now;
+  return (plan.data.versions || []).some((v) => planPrint(v.data) !== now);
+}
+
+/** Retient la version donnée. Un changement déjà signalé reste affiché : seul « C'est fait » le clôt,
+    car il peut y avoir plusieurs personnes à prévenir. */
+function noteShared(done = false) {
+  if (!done && shareChanged()) return;
+  suivi().diffusion = { le: new Date().toISOString(), empreinte: planPrint(plan.data) };
+  delete suivi().diffusionMasquee;
+  scheduleSave(false);
+}
+
+function shareReminderHTML() {
+  if (!plan.data.suivi?.diffusion && !(plan.data.versions || []).length && recipients().length) {
+    // Plan transmis avant l'existence de ce rappel : date inconnue
+    suivi().diffusion = { empreinte: planPrint(plan.data) };
+    scheduleSave(false);
+  }
+  if (!shareChanged() || plan.data.suivi?.diffusionMasquee === planPrint(plan.data)) return '';
+  const last = plan.data.suivi?.diffusion?.le;
+  const who = recipients();
+  const step = STEPS.findIndex((s) => s.id === 'transmis');
+  return `<section class="note no-print reminder" id="rappel-diffusion">
+      <h2>📤 ${tr('Mon plan a changé', 'My plan has changed')}</h2>
+      <p>${last
+        ? tr(`Je l’ai modifié depuis la dernière version imprimée, enregistrée ou envoyée (${esc(fmtDate(last))}). Les personnes qui en ont une copie ont l’ancienne version.`, `I have changed it since the last version I printed, saved or sent (${esc(fmtDate(last))}). The people who have a copy have the old version.`)
+        : who.length ? tr('Je l’ai modifié depuis que je l’ai transmis. Les personnes qui en ont une copie ont l’ancienne version.', 'I have changed it since I shared it. The people who have a copy have the old version.')
+        : tr('Je l’ai modifié depuis une version signée. Si des personnes en ont une copie, elles ont peut-être l’ancienne version.', 'I have changed it since a signed version. If anyone has a copy, they may have the old version.')}</p>
+      ${who.length
+        ? `<p>${tr('Je l’avais transmis à :', 'I had shared it with:')}</p><ul>${who.map((r) => `<li>${esc([r.nom, r.lien].filter(Boolean).join(' — '))}</li>`).join('')}</ul>`
+        : `<p class="small"><a href="#/etape/${step}">${tr('Noter à qui je transmets mon plan', 'Write down who I share my plan with')}</a></p>`}
+      ${modifiedAfterSigning() ? `<p class="small">${tr('Les signatures sont à refaire avant de le transmettre à nouveau.', 'It needs to be signed again before I share it again.')} <a href="#/etape/${STEPS.length - 1}">${tr('Signer à nouveau', 'Sign again')}</a></p>` : ''}
+      <div class="reminder-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-act="pdf-send">${tr('Envoyer la nouvelle version', 'Send the new version')}</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-act="share-done">${tr('C’est fait', 'Done')}</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="share-hide">${tr('Masquer', 'Hide')}</button>
+      </div>
+    </section>`;
+}
+
+function backupReminderHTML() {
+  const s = plan.data.suivi || {};
+  const signed = (plan.data.versions || []).at(-1)?.at || '';
+  if (!hasData() || (s.sauvegardePlusTard && Date.now() < Date.parse(s.sauvegardePlusTard))) return '';
+  if (s.sauvegarde) {
+    if (lastUpdate(plan) <= s.sauvegarde && signed <= s.sauvegarde) return '';
+    if (signed <= s.sauvegarde && Date.now() - Date.parse(s.sauvegarde) < BACKUP_AFTER) return '';
+  } else if (!signed && progress(plan.data).done < 3) return ''; // plan à peine commencé
+  return `<section class="note no-print reminder" id="rappel-sauvegarde">
+      <h2>💾 ${tr('Garder une copie de mon plan', 'Keep a copy of my plan')}</h2>
+      <p>${s.sauvegarde
+        ? tr(`Mon plan a changé depuis ma dernière sauvegarde (${esc(fmtDate(s.sauvegarde))}).`, `My plan has changed since my last backup (${esc(fmtDate(s.sauvegarde))}).`)
+        : tr('Mon plan existe seulement sur ce téléphone. Avec une sauvegarde, je peux le retrouver si je perds ou change de téléphone.', 'My plan only exists on this phone. With a backup, I can get it back if I lose or change my phone.')}</p>
+      <p class="small">${tr('Le fichier n’est pas chiffré : je le garde en lieu sûr, ailleurs que sur ce téléphone.', 'The file is not encrypted: I keep it somewhere safe, not only on this phone.')}</p>
+      <div class="reminder-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-act="export">${tr('Exporter une sauvegarde', 'Export a backup')}</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="backup-later">${tr('Plus tard', 'Later')}</button>
+      </div>
+    </section>`;
+}
+
+const remindersHTML = () => shareReminderHTML() + backupReminderHTML();
+
 /* ---------- PDF du plan (enregistrer / envoyer), protégé par code ---------- */
 
 function randomCode() {
@@ -2640,6 +2737,7 @@ async function pdfSave(summary = false) {
   try {
     const file = await makePlanPdf(opt.password, summary);
     download(file, file.name);
+    noteShared();
     toast(opt.password ? tr('PDF protégé enregistré. Gardez le code en lieu sûr.', 'Protected PDF saved. Keep the code somewhere safe.') : tr('PDF enregistré.', 'PDF saved.'));
   } catch {
     pdfFail();
@@ -2651,7 +2749,10 @@ async function pdfSend() {
   if (!opt) return;
   let file;
   try { file = await makePlanPdf(opt.password); } catch { pdfFail(); return; }
-  const share = () => navigator.share({ files: [file], title: tr('Mon plan de crise conjoint', 'My joint crisis plan') });
+  const share = async () => {
+    await navigator.share({ files: [file], title: tr('Mon plan de crise conjoint', 'My joint crisis plan') });
+    noteShared();
+  };
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await share(); return; } catch (e) {
       if (e.name === 'AbortError') return;
@@ -2664,6 +2765,7 @@ async function pdfSend() {
     }
   }
   download(file, file.name);
+  noteShared();
   toast(tr('Envoi direct indisponible : le PDF a été téléchargé, je peux le joindre à un message.', 'Direct sending is not available: the PDF has been downloaded, and I can attach it to a message.'));
 }
 
@@ -2671,9 +2773,9 @@ async function shareText() {
   if (!(await confirmShare())) return;
   const text = planText(plan);
   if (navigator.share) {
-    try { await navigator.share({ title: tr('Mon plan de crise conjoint', 'My joint crisis plan'), text }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ title: tr('Mon plan de crise conjoint', 'My joint crisis plan'), text }); noteShared(); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
-  try { await navigator.clipboard.writeText(text); toast(tr('Texte copié : collez-le dans le message de votre choix.', 'Text copied: paste it into the message of your choice.')); } catch { toast(tr('Copie impossible sur cet appareil.', 'Copying is not possible on this device.')); }
+  try { await navigator.clipboard.writeText(text); noteShared(); toast(tr('Texte copié : collez-le dans le message de votre choix.', 'Text copied: paste it into the message of your choice.')); } catch { toast(tr('Copie impossible sur cet appareil.', 'Copying is not possible on this device.')); }
 }
 
 /* ---------- réglages ---------- */
@@ -2697,6 +2799,8 @@ function hiddenWarnings() {
   if (ls(EMBED_OK)) h.push(tr('Avertissement avant de lire une vidéo ou une musique d’un autre site', 'Warning before playing a video or music from another site'));
   if (plan?.data?.masquerNoteMineur) h.push(tr('Message « Si j’ai moins de 18 ans » (Mon Espace Santé)', '“If I am under 18” message (Mon Espace Santé)'));
   if (installPref() && !isStandalone()) h.push(tr('Bandeau proposant d’installer l’application', 'Banner offering to install the app'));
+  if (plan?.data?.suivi?.diffusionMasquee) h.push(tr('Rappel de transmettre à nouveau mon plan', 'Reminder to share my plan again'));
+  if (Date.parse(plan?.data?.suivi?.sauvegardePlusTard || '') > Date.now()) h.push(tr('Rappel de sauvegarde', 'Backup reminder'));
   if (ss('monpcc.contactsOk')) h.push(tr('Information avant d’ouvrir mes contacts', 'Information before opening my contacts'));
   if (ss('monpcc.shareOk')) h.push(tr('Avertissement avant d’envoyer mon plan', 'Warning before sending my plan'));
   return h;
@@ -2706,6 +2810,7 @@ function resetWarnings() {
   try { localStorage.removeItem(EMBED_OK); } catch { /* ignoré */ }
   try { sessionStorage.removeItem('monpcc.contactsOk'); sessionStorage.removeItem('monpcc.shareOk'); } catch { /* ignoré */ }
   if (plan?.data?.masquerNoteMineur) { delete plan.data.masquerNoteMineur; scheduleSave(false); }
+  if (plan?.data?.suivi) { delete plan.data.suivi.diffusionMasquee; delete plan.data.suivi.sauvegardePlusTard; scheduleSave(false); }
   setInstallPref(null);
 }
 
@@ -2797,6 +2902,7 @@ function renderSettings() {
     <section class="card" id="sauvegarde">
       <h2>${tr('Sauvegarde', 'Backup')}</h2>
       <p>${tr('Pour changer de téléphone ou garder une copie, j’exporte un fichier de sauvegarde que je pourrai réimporter dans Mon PCC.', 'To change phones or keep a copy, I export a backup file that I can import back into Mon PCC.')}</p>
+      <p class="small">${plan?.data?.suivi?.sauvegarde ? `${tr('Dernière sauvegarde :', 'Last backup:')} <strong>${esc(fmtDate(plan.data.suivi.sauvegarde))}</strong>` : tr('Aucune sauvegarde pour l’instant.', 'No backup yet.')}</p>
       <div class="stack">
         <button class="btn btn-secondary" data-act="export">${tr('Exporter une sauvegarde', 'Export a backup')}</button>
         <label class="btn btn-ghost file-btn">${tr('Importer une sauvegarde', 'Import a backup')}<input type="file" accept="application/json,.json" data-act="import" hidden></label>
@@ -3622,7 +3728,24 @@ document.addEventListener('click', async (e) => {
       redraw();
       break;
     }
-    case 'print': window.print(); break;
+    case 'print': window.print(); noteShared(); break;
+    case 'share-done':
+      noteShared(true);
+      rerender(route);
+      toast(tr('C’est noté.', 'Noted.'));
+      break;
+    case 'share-hide':
+      suivi().diffusionMasquee = planPrint(plan.data);
+      scheduleSave(false);
+      rerender(route);
+      toast(tr('Rappel masqué jusqu’au prochain changement.', 'Reminder hidden until the next change.'));
+      break;
+    case 'backup-later':
+      suivi().sauvegardePlusTard = new Date(Date.now() + BACKUP_LATER).toISOString();
+      scheduleSave(false);
+      rerender(route);
+      toast(tr('Rappel masqué pendant 30 jours.', 'Reminder hidden for 30 days.'));
+      break;
     case 'pdf-save': pdfSave(); break;
     case 'review-ics': reminderDialog(); break;
     case 'lk-theme': {
@@ -3700,6 +3823,7 @@ document.addEventListener('click', async (e) => {
       try {
         const file = await makePlanPdf('');
         download(file, file.name);
+        noteShared();
         toast(hasMES() ? tr('PDF téléchargé : je peux maintenant l’ajouter dans Mon Espace Santé.', 'PDF downloaded: I can now add it to Mon Espace Santé.') : tr('PDF téléchargé : je peux maintenant le remettre à mon équipe de soins.', 'PDF downloaded: I can now give it to my care team.'));
       } catch { pdfFail(); }
       break;
@@ -3716,8 +3840,12 @@ document.addEventListener('click', async (e) => {
       for (const id of usedMediaIds()) {
         try { const b = await media.get(id); if (b) files.push({ id, data: await media.blobToDataURL(b) }); } catch { /* ignoré */ }
       }
-      const blob = new Blob([JSON.stringify({ app: 'mon-pcc', exported: new Date().toISOString(), plan, media: files })], { type: 'application/json' });
+      suivi().sauvegarde = new Date().toISOString();
+      delete suivi().sauvegardePlusTard;
+      const blob = new Blob([JSON.stringify({ app: 'mon-pcc', exported: suivi().sauvegarde, plan, media: files })], { type: 'application/json' });
       download(blob, tr('sauvegarde-mon-pcc-', 'mon-pcc-backup-') + new Date().toISOString().slice(0, 10) + '.json');
+      scheduleSave(false);
+      rerender(route);
       break;
     }
     case 'wipe':

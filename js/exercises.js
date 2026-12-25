@@ -2,7 +2,7 @@
  * Mon PCC — exercices de « Ma boussole bien-être » affichés dans Mon PCC.
  * Les exercices restent ceux de Ma boussole (projet distinct, licence GPL-3) :
  * Mon PCC n'en copie pas le code, il affiche leurs pages dans un cadre
- * (même site : rodtrip2.github.io). Descriptions rédigées pour Mon PCC.
+ * (même site : mes-reperes.github.io). Descriptions rédigées pour Mon PCC.
  */
 
 /** Adresse de Ma boussole bien-être, à côté de Mon PCC sur le même site */

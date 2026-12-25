@@ -1,6 +1,6 @@
 # Mon PCC
 
-👉 **Ouvrir l’application : [rodtrip2.github.io/mon-pcc](https://rodtrip2.github.io/mon-pcc/)**
+👉 **Ouvrir l’application : [mes-reperes.github.io/mon-pcc](https://mes-reperes.github.io/mon-pcc/)**
 
 **Préparer son plan de crise conjoint, pas à pas, sur son téléphone. Gratuit, sans compte, sans serveur.**
 
@@ -30,7 +30,7 @@ un·e professionnel·le qui l’accompagne et, si elle le souhaite, ses proches.
 - **Cohérence** : rappel si des soins à éviter sont indiqués sans alternative (champ indispensable selon le PCC).
 - **Démarche respectée** : remplir d’abord seul·e à la première personne, puis décision partagée, signature, diffusion, relecture au moins tous les 6 mois (rappel de date).
 - **Boîte à outils** (étape 7, partie 1, et menu) : photos, vidéos, sons, messages vocaux et vidéos enregistrés dans l’application (caméra avant ou arrière, 3 minutes maximum), citations (avec 25 exemples sur demande : phrases-repères rédigées pour Mon PCC et auteurs du domaine public, traductions reformulées) et liens qui aident à aller mieux. Fichiers stockés sur l’appareil (IndexedDB), chiffrés avec le code si le plan est protégé ; seuls les titres et liens figurent dans le plan imprimé ou envoyé.
-- **Exercices de [Ma boussole bien-être](https://github.com/rodtrip2/ma-boussole-bien-etre)** (boîte à outils, bouton « 🧘 Exercice ») : respiration, respiration guidée, ancrage 5-4-3-2-1, relaxation musculaire progressive, visualisation, autocompassion, feuilles sur la rivière, sons apaisants, bulles, fidget spinner. Ouverts en plein écran dans Mon PCC (cadre, même site) ; Ma boussole détecte ce « mode intégré » et masque sa navigation. Pas de copie de code (Ma boussole est sous GPL-3). Réglages › « Exercices hors connexion » : télécharge pages, textes et sons français (≈ 20 Mo) via le service worker de Ma boussole (`js/exercises.js`).
+- **Exercices de [Ma boussole bien-être](https://github.com/mes-reperes/ma-boussole-bien-etre)** (boîte à outils, bouton « 🧘 Exercice ») : respiration, respiration guidée, ancrage 5-4-3-2-1, relaxation musculaire progressive, visualisation, autocompassion, feuilles sur la rivière, sons apaisants, bulles, fidget spinner. Ouverts en plein écran dans Mon PCC (cadre, même site) ; Ma boussole détecte ce « mode intégré » et masque sa navigation. Pas de copie de code (Ma boussole est sous GPL-3). Réglages › « Exercices hors connexion » : télécharge pages, textes et sons français (≈ 20 Mo) via le service worker de Ma boussole (`js/exercises.js`).
 - **Organisation de la boîte à outils** : albums de photos et de vidéos (grille, vidéos repérées par ▶, visionneuse plein écran avec balayage où les vidéos se lisent), trois tailles d’affichage par élément (petit, moyen, grand) en grille, dossiers repliables (création, renommage, suppression sans perte de contenu) ; réglages en mode modification ✏️, que l’on quitte avec le bouton flottant « ✓ Terminé » (aussi dans les listes des étapes). Chaque type d’ajout a son bouton, y compris « 🔗 Lien » et « ❝ Citation », qui ouvrent une petite fenêtre.
 - **Lecteurs intégrés** (boîte à outils) : les liens YouTube, Vimeo, Dailymotion, Spotify, Deezer, SoundCloud, Apple Music / Podcasts, TikTok, Instagram et les fichiers audio/vidéo directs se lisent dans l’application. Rien n’est chargé avant que la personne touche « Lire ici » (avertissement, option « ne plus me demander ») ; versions sans cookies / dnt quand elles existent. Titre prérempli via oEmbed à l’ajout du lien. Domaines limités par la CSP (`js/embed.js`).
 - **Contacts du téléphone** (Android/Chrome) : aux étapes Partenaires, À qui demander de l’aide et Démarches, bouton « Choisir dans mes contacts » après information et accord. Seuls les contacts cochés sont transmis (API Contact Picker) ; le bouton n’apparaît pas sur les appareils non compatibles (iPhone, ordinateur) ni dans Brave, qui expose l’API sans la faire fonctionner ([brave-browser#18908](https://github.com/brave/brave-browser/issues/18908)) ; un message invite alors à utiliser Chrome.
@@ -41,7 +41,7 @@ un·e professionnel·le qui l’accompagne et, si elle le souhaite, ses proches.
 - **Carte de crise** (même page) : carte 85 × 55 mm pour le portefeuille (« J’ai un plan de crise conjoint », où le trouver, personne à prévenir, soignant référent), sans information de santé ; image ou PDF à imprimer.
 - **Installation** : bandeau proposé sur smartphone (« Plus tard » = 30 jours, « Ne plus proposer » = définitif, réactivable dans les Réglages), aussi accessible depuis le menu.
 - **Partager l’application** (menu) : lien, QR code en plein écran, carte JPG et planche A4 de 10 cartes 85 × 55 mm en PDF, générés sur l’appareil. Seule l’adresse de l’application est partagée, jamais le plan.
-- **Changement d’adresse** : sur l’ancienne adresse, redirection des nouvelles personnes et transfert du plan sur l’appareil, sans serveur (`js/move.js`, à activer avec `MOVED`).
+- **Changement d’adresse** (décembre 2026) : Mon PCC est passé de `rodtrip2.github.io/mon-pcc` à `mes-reperes.github.io/mon-pcc`. L’ancienne adresse reste en ligne : elle redirige les nouvelles personnes (QR codes déjà diffusés compris) et propose à celles qui y ont un plan de le transférer sur l’appareil, sans serveur (`js/move.js`).
 - **Hors connexion** une fois installée.
 - **Guide d’installation** (`#/installer`) : iPhone et iPad (Safari, menu Partager, sauvegarde à exporter avant d’installer si le plan a été commencé dans Safari), Android ; accessible depuis le bandeau (« Guide pas à pas ») et les Réglages.
 - **Application Android** (APK) construite à partir du site, et projet iOS prêt (non publié sur l’App Store pour le moment) : voir [app/README.md](app/README.md).
@@ -63,10 +63,10 @@ L’éditeur n’ayant jamais accès aux données, il n’est pas responsable de
 
 ## Publier sur GitHub Pages
 
-1. Créer un dépôt public `mon-pcc` sur GitHub.
+1. Créer un dépôt public `mon-pcc` sur GitHub (ici, dans l’organisation `mes-reperes`).
 2. Y déposer le contenu de ce dossier (à la racine du dépôt).
 3. *Settings › Pages* : source « Deploy from a branch », branche `main`, dossier `/ (root)`.
-4. L’application est disponible à `https://rodtrip2.github.io/mon-pcc/`.
+4. L’application est disponible à `https://mes-reperes.github.io/mon-pcc/`.
 
 Aucune compilation : HTML, CSS et JavaScript natifs. Pour tester en local : `python3 -m http.server` puis http://localhost:8000.
 
@@ -99,6 +99,7 @@ js/exercises.js         exercices de Ma boussole bien-être, préparation hors c
 js/embed.js             lecteurs intégrés et titres des liens (oEmbed)
 js/share.js             carte, QR code, planche PDF
 js/early.js             capture de l’invitation à installer
+js/move.js              changement d’adresse : transfert du plan depuis l’ancienne
 js/native.js            adaptations pour l’application Android/iOS (sans effet sur le site)
 js/vendor/qrcode.js     générateur de QR code (MIT)
 js/media.js             fichiers de la boîte à outils (IndexedDB)
@@ -124,7 +125,7 @@ Mon PCC est un projet **indépendant, gratuit et non commercial**, non affilié 
 ## Crédits
 
 Conception et réalisation : **Roddy Ricart**.
-Code source : https://github.com/rodtrip2/mon-pcc — suggestions et signalements via les [tickets GitHub](https://github.com/rodtrip2/mon-pcc/issues).
+Code source : https://github.com/mes-reperes/mon-pcc — suggestions et signalements via les [tickets GitHub](https://github.com/mes-reperes/mon-pcc/issues).
 
 ## Licence
 

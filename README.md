@@ -51,7 +51,7 @@ un·e professionnel·le qui l’accompagne et, si elle le souhaite, ses proches.
 
 - Aucune donnée collectée : pas de compte, de serveur, de base de données, de cookie, de mesure d’audience ni de ressource externe (polices et icônes embarquées). Seule exception, choisie par la personne : les vidéos et musiques qu’elle décide de lire dans la boîte à outils, et la demande de leur titre à l’ajout du lien.
 - Le plan est enregistré **uniquement dans le navigateur de l’appareil** (`localStorage`).
-- **Chiffrement facultatif** par code personnel (PBKDF2-SHA-256 250 000 itérations + AES-GCM 256 bits, via Web Crypto), verrouillage automatique après 5 minutes en arrière-plan.
+- **Chiffrement facultatif** par code personnel (PBKDF2-SHA-256 250 000 itérations + AES-GCM 256 bits, via Web Crypto), verrouillage automatique après 5 minutes en arrière-plan. Les ressources d’aide et les pages d’information restent accessibles sans le code.
 - Effacement complet et sauvegarde/restauration depuis les Réglages.
 - Avertissement avant tout envoi (données de santé).
 - Politique de sécurité du contenu stricte (`default-src 'self'`), `no-referrer`.

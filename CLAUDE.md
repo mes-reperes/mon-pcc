@@ -88,6 +88,7 @@ Mon PCC est une application web installable (PWA), gratuite et sans serveur, qui
 ## 6 bis. Fonctions sensibles
 
 - **Écran « Ça ne va pas » sans code** : uniquement si la personne l'active, plan protégé ; la copie lisible sans code (`monpcc.crisisSnap`) ne contient que stratégies, personnes à appeler, citations, liens et exercices. Ne jamais y ajouter d'autres données sans le dire dans l'avertissement.
+- **Plan verrouillé** : les pages d'information, qui n'affichent rien du plan, restent ouvertes sans code (`PUBLIC_PAGES` dans `app.js` : ressources d'aide, professionnel·les, partager, à propos, installation, confidentialité). Les numéros d'aide ne doivent jamais dépendre du code. N'y ajouter une page qu'après avoir vérifié qu'elle ne montre rien du plan.
 - **Notes « à aborder avec mon soignant »** : privées, jamais dans le plan imprimé ou envoyé, sans effet sur les signatures (`scheduleSave(false)`).
 - **Voix** : lecture à voix haute seulement avec une voix locale (`localService`). Dictée désactivée par défaut ; mode « sur ce téléphone » refusé si le navigateur ne peut pas garantir le traitement local ; mode en ligne seulement après l'avertissement. Ne pas appeler `SpeechRecognition.available()` automatiquement (plantage de certains navigateurs) : seulement à la demande.
 - **Mode entretien** : texte agrandi seulement pendant l'entretien (jamais enregistré), bandeau en haut avec « Terminer », arrêté au verrouillage ou à la fermeture.

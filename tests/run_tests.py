@@ -695,6 +695,48 @@ def move_is_off_elsewhere(ctx, page, errors):
     c.close()
 
 
+LOW_CONTRAST = """() => {
+  const rgb = (c) => (c.match(/[\\d.]+/g) || []).map(Number);
+  const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+  const out = [];
+  for (const e of document.querySelectorAll('body *')) {
+    const text = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('').trim();
+    const s = getComputedStyle(e);
+    if (!/[\\p{L}\\d]/u.test(text) || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || e.closest('[disabled], .sr-only, .skip')) continue;
+    let bg = null;
+    for (let a = e; a && !bg; a = a.parentElement) {
+      const st = getComputedStyle(a); const c = rgb(st.backgroundColor);
+      if (st.backgroundImage !== 'none' || Number(st.opacity) < 1 || (c.length === 4 && c[3] > 0 && c[3] < 1) || st.backgroundColor.startsWith('color')) { bg = 'inconnu'; break; }
+      if (c.length === 3) bg = c;
+    }
+    if (!bg || bg === 'inconnu') continue;
+    const [x, y] = [lum(rgb(s.color)), lum(bg)].sort((a, b) => b - a);
+    const size = parseFloat(s.fontSize); const big = size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700);
+    const ratio = (x + .05) / (y + .05);
+    if (ratio < (big ? 3 : 4.5)) out.push(`${e.className || e.tagName} « ${text.slice(0, 30)} » ${ratio.toFixed(2)}`);
+  }
+  return [...new Set(out)];
+}"""
+
+
+@test
+def texts_are_readable_in_light_and_dark(ctx, page, errors):
+    """Contraste des textes, en clair et en sombre, adulte et ado."""
+    for scheme in ('light', 'dark'):
+        for version in ('adulte', 'ado'):
+            c = ctx.browser.new_context(**FR, viewport={'width': 390, 'height': 844}, color_scheme=scheme)
+            p = c.new_page()
+            seed(p, {'version': version, 'difficultes': ['Angoisse'], 'strategies': {'moi': ['Je marche']},
+                     'boiteOutils': [{'kind': 'citation', 'title': 'x', 'text': 'y'}]})
+            for r in ROUTES + ['#/ecran-verrouille', '#/prevenir']:
+                p.goto(BASE + r)
+                p.wait_for_timeout(150)
+                p.evaluate("document.querySelectorAll('details').forEach((d) => { d.open = true; })")
+                low = p.evaluate(LOW_CONTRAST)
+                assert not low, f'{scheme} {version} {r} : {low[:4]}'
+            c.close()
+
+
 def main():
     failed = 0
     with sync_playwright() as pw:

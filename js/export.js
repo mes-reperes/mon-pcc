@@ -190,10 +190,10 @@ export const DOC_CSS = `
 .doc-sec ul,.doc-sec ol{margin:.2rem 0;padding-left:1.3rem}
 .doc-sec p{margin:.15rem 0}
 .doc-id p:first-child{font-weight:700;font-size:1.1rem}
-.doc-empty{color:#899;font-style:italic}
+.doc-empty{color:#566;font-style:italic}
 .doc-sign{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.75rem;margin-top:.5rem}
 .doc-sign-box{border:1px solid #bcc;border-radius:6px;padding:.5rem .6rem 2.6rem;display:flex;flex-direction:column;gap:.2rem;position:relative}
-.doc-sign-line{position:absolute;bottom:.4rem;left:.6rem;right:.6rem;border-top:1px dashed #9aa;font-size:.7rem;color:#899;padding-top:.15rem}
+.doc-sign-line{position:absolute;bottom:.4rem;left:.6rem;right:.6rem;border-top:1px dashed #9aa;font-size:.7rem;color:#566;padding-top:.15rem}
 .doc-sign-box.signed{padding-bottom:1.6rem}
 .doc-sign-img{display:block;max-width:100%;max-height:90px;margin:.2rem 0}
 .doc-foot{border-top:1px solid #cdd;margin-top:1.5rem;padding-top:.5rem;font-size:.72rem;color:#677}

@@ -13,6 +13,7 @@ import { buildSummaryPdf } from './summary.js';
 import { COUNTRIES, countryData, localExample } from './resources.js';
 import { parseEmbed, fetchTitle } from './embed.js';
 import { exercises, exerciseById, exerciseUrl, offlineStatus, prepareOffline } from './exercises.js';
+import { NEW_BASE, TO_CLEAN, isOldSite, moving, transferred, markTransferred, clearTransferred, sendPlan, waitForPlan, answer, storePlan } from './move.js';
 import { renderCrisisCard, toJpeg, crisisCardPdf } from './crisiscard.js';
 import { renderWallpaper, toPng } from './lockscreen.js';
 import { isNative, saveFileNative } from './native.js';
@@ -185,6 +186,7 @@ function groupSuggestions(g) {
 function route() {
   const h = location.hash.replace(/^#\/?/, '');
   const [page, arg] = h.split('/');
+  if (page === 'recevoir' || page === 'demenagement') { closeMenu(); (page === 'recevoir' ? renderReceive : renderMove)(); window.scrollTo(0, 0); return; }
   if (locked) {
     if (page === 'crise' && crisisSnapshot()) { closeMenu(); renderCrisis(); window.scrollTo(0, 0); return; }
     return renderLock();
@@ -194,7 +196,8 @@ function route() {
   if (!$('#exercise').hidden) closeExercise();
   stopSpeaking();
   switch (page) {
-    case '': case 'accueil': renderHome(); break;
+    case '': case 'accueil': if (moving && transferred()) renderMoved(); else renderHome(); break;
+    case 'moved': if (isOldSite) renderMoved(); else renderHome(); break;
     case 'demarche': renderProcess(); break;
     case 'etape': renderStep(Math.max(0, Math.min(STEPS.length - 1, parseInt(arg, 10) || 0))); break;
     case 'plan': renderPlan(); break;
@@ -217,9 +220,89 @@ function route() {
     case 'confidentialite': renderPrivacy(); break;
     default: renderHome();
   }
+  if (moving && !transferred() && ['', 'accueil', 'plan', 'reglages'].includes(page)) app.insertAdjacentHTML('afterbegin', moveBannerHTML());
   if (!rerender.active) window.scrollTo(0, 0);
   const h1 = app.querySelector('h1');
   if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
+}
+
+/* ---------- changement d'adresse (js/move.js) ---------- */
+
+/** Rien à garder à l'ancienne adresse : on peut rediriger sans risque de « perdre » un plan */
+const nothingHere = () => store.status() === 'none'
+  || (!!plan && !hasData() && !(plan.data.boiteOutils || []).length && !Object.keys(plan.data.notes || {}).length);
+
+function moveBannerHTML() {
+  return `<section class="note no-print reminder" id="demenagement-info">
+      <h2>🏠 ${tr('Mon PCC change d’adresse', 'Mon PCC is moving')}</h2>
+      <p>${tr('Mon plan est toujours ici. Pour continuer à recevoir les nouveautés, je le transfère vers la nouvelle adresse.', 'My plan is still here. To keep getting updates, I transfer it to the new address.')}</p>
+      <div class="reminder-actions"><a class="btn btn-primary btn-sm" href="#/demenagement">${tr('Transférer mon plan', 'Transfer my plan')}</a></div>
+    </section>`;
+}
+
+/** Ancienne adresse : transférer le plan, directement ou avec un fichier */
+function renderMove() {
+  if (!isOldSite) { location.replace('#/'); return; }
+  const direct = `<section class="card">
+      <h2>${tr('Transfert direct', 'Direct transfer')}</h2>
+      <p>${tr('La nouvelle adresse s’ouvre et reçoit mon plan, ma boîte à outils et mes réglages. Tout reste sur cet appareil : rien ne passe par un serveur. Si j’ai un code, il reste le même.', 'The new address opens and receives my plan, my toolbox and my settings. Everything stays on this device: nothing goes through a server. If I have a code, it stays the same.')}</p>
+      <button type="button" class="btn btn-primary" data-act="move-send">${tr('Transférer mon plan', 'Transfer my plan')}</button>
+      <p id="move-state" class="small" role="status"></p>
+    </section>`;
+  const file = `<section class="card">
+      <h2>${tr('Avec un fichier', 'With a file')}</h2>
+      ${env.isIos ? `<p>${tr('Conseillé sur iPhone et iPad si je veux Mon PCC sur l’écran d’accueil : l’application installée ne voit pas ce qui est enregistré dans Safari.', 'Recommended on iPhone and iPad if I want Mon PCC on my home screen: the installed app cannot see what is saved in Safari.')}</p>` : ''}
+      <ol>
+        <li>${locked ? `<a href="#/">${tr('Je saisis d’abord mon code', 'First, I enter my code')}</a>${tr(', puis j’exporte une sauvegarde.', ', then I export a backup.')}` : `<button type="button" class="link" data-act="export">${tr('J’exporte une sauvegarde', 'I export a backup')}</button> ${tr('(fichier non chiffré : je le garde en lieu sûr).', '(file not encrypted: I keep it somewhere safe).')}`}</li>
+        <li>${tr('J’ouvre la nouvelle adresse et j’installe Mon PCC si je le souhaite :', 'I open the new address and install Mon PCC if I want to:')} <a href="${NEW_BASE}" target="_blank" rel="noopener">${esc(displayUrl(NEW_BASE))}</a></li>
+        <li>${tr('Là-bas : Réglages › Sauvegarde › Importer une sauvegarde.', 'There: Settings › Backup › Import a backup.')}</li>
+      </ol>
+      <button type="button" class="btn btn-secondary" data-act="move-done">${tr('J’ai retrouvé mon plan à la nouvelle adresse', 'I have my plan at the new address')}</button>
+    </section>`;
+  app.innerHTML = `
+    <h1>🏠 ${tr('Mon PCC change d’adresse', 'Mon PCC is moving')}</h1>
+    <p class="lead">${tr('Mon plan est enregistré à l’ancienne adresse. Je peux l’emporter vers la nouvelle ; une copie reste ici tant que je ne l’efface pas.', 'My plan is saved at the old address. I can take it to the new one; a copy stays here until I delete it.')}</p>
+    ${env.isIos ? file + direct : direct + file}`;
+}
+
+/** Ancienne adresse, après le transfert */
+function renderMoved() {
+  app.innerHTML = `
+    <h1>✓ ${tr('Mon plan est à la nouvelle adresse', 'My plan is at the new address')}</h1>
+    ${crisisButtonHTML()}
+    <section class="card">
+      <p>${tr('Depuis le transfert, c’est là-bas que je le lis et que je le modifie. Si j’avais installé Mon PCC, je peux supprimer cette ancienne icône et l’installer depuis la nouvelle adresse.', 'Since the transfer, that is where I read and edit it. If I had installed Mon PCC, I can remove this old icon and install it from the new address.')}</p>
+      <div class="stack">
+        <a class="btn btn-primary" href="${NEW_BASE}">${tr('Ouvrir Mon PCC', 'Open Mon PCC')}</a>
+        <a class="btn btn-secondary" href="#/plan">${tr('Voir l’ancienne copie', 'See the old copy')}</a>
+        <a class="btn btn-ghost" href="#/demenagement">${tr('Refaire le transfert', 'Transfer again')}</a>
+        <button type="button" class="btn btn-ghost" data-act="wipe">${tr('Effacer l’ancienne copie', 'Delete the old copy')}</button>
+      </div>
+    </section>
+    ${emergencyNote()}`;
+}
+
+let received = null;
+/** Nouvelle adresse : accueillir le plan, après accord */
+function renderReceive() {
+  received = null;
+  const title = `<h1>🏠 ${tr('Recevoir mon plan', 'Receive my plan')}</h1>`;
+  const onPlan = (data) => {
+    received = data;
+    const has = store.status() !== 'none';
+    app.innerHTML = `${title}<section class="card">
+      <p>${tr('Mon plan arrive de l’ancienne adresse de Mon PCC. Je l’enregistre ici ?', 'My plan is arriving from the old Mon PCC address. Save it here?')}</p>
+      ${has ? `<p class="warn"><strong>${tr('Un plan existe déjà ici : il sera remplacé.', 'There is already a plan here: it will be replaced.')}</strong></p>` : ''}
+      <div class="stack">
+        <button type="button" class="btn btn-primary" data-act="move-accept">${has ? tr('Remplacer par le plan reçu', 'Replace with the received plan') : tr('Enregistrer mon plan ici', 'Save my plan here')}</button>
+        <button type="button" class="btn btn-ghost" data-act="move-refuse">${tr('Annuler', 'Cancel')}</button>
+      </div></section>`;
+  };
+  app.innerHTML = `${title}<p class="lead">${tr('J’attends le plan envoyé par l’ancienne adresse…', 'Waiting for the plan from the old address…')}</p>`;
+  if (!waitForPlan(onPlan)) {
+    app.innerHTML = `${title}<section class="card"><p>${tr('Le transfert direct n’est pas possible ici. Je peux importer une sauvegarde exportée depuis l’ancienne adresse.', 'Direct transfer is not possible here. I can import a backup exported from the old address.')}</p>
+      <a class="btn btn-primary" href="#/reglages/sauvegarde">${tr('Importer une sauvegarde', 'Import a backup')}</a></section>`;
+  }
 }
 
 /* ---------- écrans ---------- */
@@ -3405,6 +3488,11 @@ app.addEventListener('submit', async (e) => {
     const err = form.querySelector('.error');
     try {
       plan = await store.unlock(form.code.value);
+      if (localStorage.getItem(TO_CLEAN)) { // plan chiffré reçu de l'ancienne adresse : nettoyé comme une sauvegarde importée
+        plan = sanitizeImportedPlan(plan);
+        await store.save(plan);
+        localStorage.removeItem(TO_CLEAN);
+      }
       locked = false;
       applyVersion();
       media.prune(usedMediaIds()).catch(() => {});
@@ -3728,6 +3816,47 @@ document.addEventListener('click', async (e) => {
       redraw();
       break;
     }
+    case 'move-send':
+      sendPlan((state) => {
+        const el = $('#move-state');
+        if (state === 'recu') {
+          clearTimeout(saveTimer);
+          if (location.hash === '#/moved') route(); else location.hash = '#/moved';
+          return;
+        }
+        if (!el) return;
+        el.textContent = {
+          envoi: tr('Mon plan est arrivé à la nouvelle adresse : j’y confirme l’enregistrement.', 'My plan has reached the new address: I confirm saving it there.'),
+          refus: tr('Transfert annulé. Mon plan est toujours ici.', 'Transfer cancelled. My plan is still here.'),
+          echec: tr('Le transfert direct n’a pas fonctionné. Mon plan est toujours ici : je peux utiliser un fichier.', 'Direct transfer did not work. My plan is still here: I can use a file.'),
+        }[state];
+      });
+      break;
+    case 'move-done':
+      if (await modal({ title: tr('Mon plan est bien là-bas ?', 'Is my plan really there?'), body: `<p>${tr('J’ai ouvert la nouvelle adresse et j’y ai vu mes réponses. L’ancienne copie reste ici tant que je ne l’efface pas.', 'I opened the new address and saw my answers there. The old copy stays here until I delete it.')}</p>`, ok: tr('Oui', 'Yes') })) {
+        markTransferred();
+        location.hash = '#/moved';
+      }
+      break;
+    case 'move-accept':
+      if (!received) break;
+      btn.disabled = true;
+      try {
+        await storePlan(received, sanitizeImportedPlan);
+        answer('pcc-recu');
+        history.replaceState(null, '', '#/');
+        location.reload();
+      } catch {
+        answer('pcc-refus');
+        toast(tr('Le plan n’a pas pu être enregistré ici. Il est toujours à l’ancienne adresse.', 'The plan could not be saved here. It is still at the old address.'));
+        btn.disabled = false;
+      }
+      break;
+    case 'move-refuse':
+      answer('pcc-refus');
+      received = null;
+      location.hash = '#/';
+      break;
     case 'print': window.print(); noteShared(); break;
     case 'share-done':
       noteShared(true);
@@ -3851,6 +3980,7 @@ document.addEventListener('click', async (e) => {
     case 'wipe':
       if (await modal({ title: tr('Tout effacer ?', 'Delete everything?'), body: `<p>${tr('Mon plan sera supprimé définitivement de ce téléphone. Pensez à exporter une sauvegarde si vous souhaitez le garder.', 'My plan will be permanently deleted from this phone. Remember to export a backup if you want to keep it.')}</p>`, ok: tr('Tout effacer', 'Delete everything'), danger: true })) {
         store.wipe();
+        if (isOldSite) clearTransferred();
         clearCrisisSnapshot();
         await media.clear();
         forgetMediaURLs();
@@ -3882,6 +4012,7 @@ document.addEventListener('click', async (e) => {
     case 'forgot':
       if (await modal({ title: tr('Code oublié', 'Forgotten code'), body: `<p>${tr('Sans le code, le plan chiffré ne peut pas être récupéré. Vous pouvez l’effacer pour recommencer, ou réimporter une sauvegarde ensuite.', 'Without the code, the encrypted plan cannot be recovered. You can delete it to start again, or import a backup afterwards.')}</p>`, ok: tr('Effacer et recommencer', 'Delete and start again'), danger: true })) {
         store.wipe();
+        if (isOldSite) clearTransferred();
         clearCrisisSnapshot();
         await media.clear();
         plan = store.emptyPlan();
@@ -4088,6 +4219,11 @@ function start() {
   else plan = store.loadPlain() || store.emptyPlan();
   if (plan && !plan.data) plan.data = {};
   applyVersion();
+  // Ancienne adresse, sans plan à garder : on passe à la nouvelle (QR codes déjà diffusés)
+  if (moving && navigator.onLine && nothingHere() && !/^#\/demenagement/.test(location.hash)) {
+    location.replace(NEW_BASE + location.search + location.hash);
+    return;
+  }
   saveState.textContent = st === 'none' ? '' : savedLabel();
   store.requestPersistence();
   if (plan) media.prune(usedMediaIds()).catch(() => {});

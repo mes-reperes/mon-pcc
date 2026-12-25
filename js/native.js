@@ -14,7 +14,7 @@ export const isNative = !!(C && typeof C.isNativePlatform === 'function' && C.is
 export const nativePlatform = isNative ? C.getPlatform() : 'web';
 
 /** Adresse publique de Mon PCC (le site), utilisée par l'application pour les liens et le QR code. */
-export const SITE_URL = 'https://rodtrip2.github.io/mon-pcc/';
+export const SITE_URL = 'https://mes-reperes.github.io/mon-pcc/';
 
 /** Dossier du site : adresse de la page sur le web, adresse publique dans l'application. */
 export function siteBase() {

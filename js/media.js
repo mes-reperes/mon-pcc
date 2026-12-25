@@ -103,3 +103,20 @@ export function dataURLToBlob(url) {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return new Blob([bytes], { type: mime });
 }
+
+/** Seuls types acceptés pour un fichier venu d'ailleurs (sauvegarde, ancienne adresse) */
+export const MEDIA_TYPE = /^(image\/(png|jpe?g|gif|webp|heic|heif|avif)|video\/[\w.+-]+|audio\/[\w.+-]+)([;,]|$)/i;
+
+/** Fichiers tels qu'enregistrés (chiffrés si le plan l'est), pour le changement d'adresse */
+export async function exportRaw() {
+  return tx('readonly', (s) => reqP(s.getAll()));
+}
+
+/** Remplace les fichiers par ceux reçus de l'ancienne adresse */
+export async function importRaw(list) {
+  const ok = list.filter((r) => typeof r?.id === 'string' && MEDIA_TYPE.test(r.mime) && r.data instanceof ArrayBuffer);
+  await tx('readwrite', (s) => {
+    s.clear();
+    for (const { id, mime, size, enc, iv, data } of ok) s.put({ id, mime, size: Number(size) || 0, enc: !!enc, ...(iv ? { iv } : {}), data });
+  });
+}

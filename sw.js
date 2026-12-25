@@ -1,6 +1,9 @@
 /* Mon PCC — service worker : fonctionnement hors connexion.
    Il ne met en cache que les fichiers de l'application, jamais les données du plan. */
-const CACHE = 'mon-pcc-v2.25.0';
+const CACHE = 'mon-pcc-v2.26.0';
+// Le stockage du navigateur est commun à tous les sites de la même adresse (dont Ma boussole bien-être) :
+// à la mise à jour, on ne supprime que les anciennes versions de Mon PCC.
+const isOldCache = (k) => k.startsWith('mon-pcc-') && k !== CACHE;
 const FILES = [
   './', './index.html', './css/style.css',
   './js/app.js', './js/i18n.js', './js/data.js', './js/data-ado.js', './js/data-en.js', './js/data-ado-en.js', './js/storage.js', './js/export.js', './js/media.js', './js/share.js', './js/pdf.js', './js/planpdf.js', './js/summary.js', './js/voice.js', './js/crisiscard.js', './js/lockscreen.js', './js/resources.js', './js/embed.js', './js/exercises.js', './js/early.js', './js/native.js', './js/vendor/qrcode.js',
@@ -15,7 +18,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter(isOldCache).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

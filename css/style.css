@@ -577,3 +577,8 @@ body.has-talk-bar .topbar { top: 48px; }
 .inline-icon { vertical-align: -3px; }
 details.more.card > summary { margin: 0; }
 details.more.card[open] > summary { margin-bottom: .4rem; }
+
+/* Rappels : sauvegarde et nouvelle diffusion */
+.reminder h2 { font-size: 1.05rem; margin: 0 0 .3rem; }
+.reminder p { margin: .3rem 0; }
+.reminder-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }

@@ -1,6 +1,6 @@
 /* Mon PCC — service worker : fonctionnement hors connexion.
    Il ne met en cache que les fichiers de l'application, jamais les données du plan. */
-const CACHE = 'mon-pcc-v2.27.3';
+const CACHE = 'mon-pcc-v2.27.4';
 // Le stockage du navigateur est commun à tous les sites de la même adresse (dont Ma boussole bien-être) :
 // à la mise à jour, on ne supprime que les anciennes versions de Mon PCC.
 const isOldCache = (k) => k.startsWith('mon-pcc-') && k !== CACHE;

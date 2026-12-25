@@ -163,6 +163,52 @@ def protection_and_crisis_screen(ctx, page, errors):
 
 
 @test
+def help_resources_stay_open_when_locked(ctx, page, errors):
+    for version, opts, back in (('adulte', FR, 'Saisir mon code'), ('ado', EN, 'Enter my code')):
+        c = ctx.browser.new_context(**opts, viewport={'width': 390, 'height': 844})
+        p = c.new_page()
+        p.on('pageerror', lambda e: errors.append(str(e)))
+        seed(p, {'version': version, 'difficultes': ['SECRET'], 'strategies': {'moi': ['SECRET'], 'pros': ['SECRET 3114']},
+                 'aide': {'garde': [{'nom': 'SECRET', 'tel': '3114'}]}})
+        p.goto(BASE + '#/reglages')
+        p.fill('[name=c1]', 'abcdef')
+        p.fill('[name=c2]', 'abcdef')
+        p.click('form[data-act=protect] button')
+        p.wait_for_timeout(1500)
+        p.reload()
+        p.wait_for_selector('form[data-act=unlock]')
+        p.click('.emergency .res-link')
+        p.wait_for_selector('.res-list a[href^="tel:"]')
+        assert p.locator('[data-act=res-add], .res-added').count() == 0, 'rien du plan sur la page verrouillée'
+        for r in ('ressources', 'professionnels', 'partager', 'apropos', 'installer', 'confidentialite'):
+            p.goto(BASE + '#/' + r)
+            p.wait_for_timeout(100)
+            assert p.locator('form[data-act=unlock]').count() == 0, r
+            assert 'SECRET' not in p.inner_text('body'), r
+            assert back in p.inner_text('.nav-bottom >> nth=-1'), r
+        for r in ('plan', 'etape/0', 'boite-outils', 'reglages', 'entretien', 'versions', 'crise', 'prevenir', 'ecran-verrouille', 'mon-espace-sante'):
+            p.goto(BASE + '#/' + r)
+            p.wait_for_timeout(100)
+            assert p.locator('form[data-act=unlock]').count() == 1, r + ' doit rester verrouillée'
+        # Depuis le menu, puis retour et déverrouillage
+        p.click('#menu-btn')
+        assert not p.inner_text('#menu-steps').strip(), 'étapes du plan absentes du menu verrouillé'
+        p.click('#menu a[href="#/ressources"]')
+        p.click('.nav-bottom a')
+        p.fill('[name=code]', 'abcdef')
+        p.click('form[data-act=unlock] button')
+        p.wait_for_selector('form[data-act=unlock]', state='detached')
+        p.goto(BASE + '#/ressources')
+        p.wait_for_timeout(100)
+        assert p.locator('[data-act=res-add]').count() > 0, 'ajout au plan possible après le code'
+        # Verrouillage automatique sur cette page : elle reste ouverte, sans rien du plan
+        p.evaluate("""() => { const n = Date.now; const hide = (v) => { Object.defineProperty(document, 'hidden', { value: v, configurable: true });
+            document.dispatchEvent(new Event('visibilitychange')); }; hide(true); Date.now = () => n() + 3600e3; hide(false); }""")
+        assert p.locator('.res-list').count() > 0 and p.locator('[data-act=res-add], .res-added').count() == 0, 'verrouillage automatique'
+        c.close()
+
+
+@test
 def toolbox_dialogs(ctx, page, errors):
     page.goto(BASE)
     page.click('[data-act=start][data-v=adulte]')

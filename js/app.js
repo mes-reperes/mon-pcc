@@ -183,13 +183,19 @@ function groupSuggestions(g) {
 
 /* ---------- routage ---------- */
 
+/** Pages d'information, sans rien du plan : ouvertes même quand le plan est verrouillé */
+const PUBLIC_PAGES = new Set(['ressources', 'professionnels', 'partager', 'apropos', 'installer', 'confidentialite']);
+
 function route() {
   const h = location.hash.replace(/^#\/?/, '');
   const [page, arg] = h.split('/');
   if (page === 'recevoir' || page === 'demenagement') { closeMenu(); (page === 'recevoir' ? renderReceive : renderMove)(); window.scrollTo(0, 0); return; }
-  if (locked) {
+  if (locked && !PUBLIC_PAGES.has(page)) {
     if (page === 'crise' && crisisSnapshot()) { closeMenu(); renderCrisis(); window.scrollTo(0, 0); return; }
-    return renderLock();
+    closeMenu();
+    renderLock();
+    window.scrollTo(0, 0);
+    return;
   }
   document.body.dataset.page = page || 'accueil';
   closeMenu();
@@ -220,6 +226,7 @@ function route() {
     case 'confidentialite': renderPrivacy(); break;
     default: renderHome();
   }
+  if (locked) app.insertAdjacentHTML('beforeend', `<div class="nav-bottom"><a class="btn btn-ghost" href="#/">${tr('← Saisir mon code', '← Enter my code')}</a></div>`);
   if (moving && !transferred() && ['', 'accueil', 'plan', 'reglages'].includes(page)) app.insertAdjacentHTML('afterbegin', moveBannerHTML());
   if (!rerender.active) window.scrollTo(0, 0);
   const h1 = app.querySelector('h1');
@@ -2135,8 +2142,8 @@ function renderResources() {
   const where = isAdo() ? tr('Ce qui me fait du bien › L’aide de professionnel·les', 'What helps me › Help from professionals') : tr('À qui demander de l’aide', 'Who I can ask for help');
   app.innerHTML = `
     <h1>📞 ${tr('Ressources', 'Resources')}</h1>
-    <p class="lead">${tr(`Des lignes d’écoute et des sites fiables, ${esc(L(c0.inName))}. Je peux ajouter un numéro à mon plan, dans « ${where} ».`, `Helplines and reliable websites ${esc(L(c0.inName))}. I can add a number to my plan, under “${where}”.`)}</p>
-    <p class="small country-line">${c0.flag} ${tr('Pays :', 'Country:')} <strong>${esc(L(c0.name))}</strong> · <a href="#/reglages/langue">${tr('changer', 'change')}</a></p>
+    <p class="lead">${tr(`Des lignes d’écoute et des sites fiables, ${esc(L(c0.inName))}.`, `Helplines and reliable websites ${esc(L(c0.inName))}.`)}${plan ? tr(` Je peux ajouter un numéro à mon plan, dans « ${where} ».`, ` I can add a number to my plan, under “${where}”.`) : ''}</p>
+    <p class="small country-line">${c0.flag} ${tr('Pays :', 'Country:')} <strong>${esc(L(c0.name))}</strong>${plan ? ` · <a href="#/reglages/langue">${tr('changer', 'change')}</a>` : ''}</p>
     <nav class="res-jump" aria-label="${tr('Catégories', 'Categories')}">${resourcesOrdered().map((c) => `<a class="chip" href="#res-${c.id}" data-act="res-jump" data-id="${c.id}">${c.icon} ${esc(L(c.title))}</a>`).join('')}</nav>
     ${resourcesOrdered().map((c) => `
       <section class="card res-cat" id="res-${c.id}">
@@ -3391,7 +3398,7 @@ function renderChrome() {
 
 function openMenu() {
   const m = $('#menu');
-  $('#menu-steps').innerHTML = stepsListHTML() + ((plan?.data.versions || []).length ? `<a class="menu-link" href="#/versions">🔄 ${tr('Versions signées et changements', 'Signed versions and changes')}</a>` : '');
+  $('#menu-steps').innerHTML = (plan ? stepsListHTML() : '') + ((plan?.data.versions || []).length ? `<a class="menu-link" href="#/versions">🔄 ${tr('Versions signées et changements', 'Signed versions and changes')}</a>` : '');
   m.hidden = false;
   $('#menu-btn').setAttribute('aria-expanded', 'true');
   $('#menu-close').focus();
@@ -4174,7 +4181,8 @@ window.addEventListener('appinstalled', () => { window.__pccInstall = null; hide
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
   if (store.isProtected() && !locked && hiddenAt && Date.now() - hiddenAt > AUTO_LOCK_MS) {
-    store.lock(); forgetMediaURLs(); plan = null; locked = true; renderLock();
+    store.lock(); forgetMediaURLs(); plan = null; locked = true;
+    route(); // une page d'information ou l'écran de crise sans code reste ouvert, sans rien d'autre du plan
   }
 });
 

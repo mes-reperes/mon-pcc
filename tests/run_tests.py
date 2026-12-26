@@ -624,9 +624,12 @@ def update_keeps_other_sites_caches(ctx, page, errors):
 
 
 @test
-def body_scan_exercise(ctx, page, errors):
-    """Le scan corporel s'ajoute à la boîte à outils et s'ouvre dans la bonne langue (adulte et ado)."""
-    for opts, version, name, path in ((FR, 'adulte', 'Scan corporel', 'body-scan/'), (EN, 'ado', 'Body Scan', 'en/body-scan/')):
+def boussole_exercises(ctx, page, errors):
+    """Un exercice de Ma boussole s'ajoute à la boîte à outils et s'ouvre dans la bonne langue (adulte et ado)."""
+    for opts, version, ex, name, path in (
+            (FR, 'adulte', 'body-scan', 'Scan corporel', 'body-scan/'), (EN, 'ado', 'body-scan', 'Body Scan', 'en/body-scan/'),
+            (FR, 'ado', 'nature-sounds', 'Bruits blancs et sons de la nature', 'nature-sounds/'),
+            (EN, 'adulte', 'nature-sounds', 'White Noise and Nature Sounds', 'en/nature-sounds/')):
         c = ctx.browser.new_context(**opts, viewport={'width': 390, 'height': 844}, service_workers='block')
         c.route('**/ma-boussole-bien-etre/**', lambda r: r.fulfill(content_type='text/html', body='<p>exercice</p>'))
         p = c.new_page()
@@ -634,14 +637,14 @@ def body_scan_exercise(ctx, page, errors):
         seed(p, {'version': version, 'difficultes': ['x']})
         p.goto(BASE + '#/boite-outils')
         p.click('[data-act=tb-exercises]')
-        row = p.locator('.ex-row[data-ex=body-scan]')
+        row = p.locator(f'.ex-row[data-ex={ex}]')
         assert name in row.inner_text(), row.inner_text()
         row.click()
-        assert p.locator('.ex-row[data-ex=body-scan]').get_attribute('aria-pressed') == 'true'
+        assert p.locator(f'.ex-row[data-ex={ex}]').get_attribute('aria-pressed') == 'true'
         p.click('#modal [data-x=close]')
         p.goto(BASE + '#/plan')
         p.goto(BASE + '#/boite-outils')
-        p.locator('[data-act=exercise-open][data-ex=body-scan]').click()
+        p.locator(f'[data-act=exercise-open][data-ex={ex}]').click()
         src = p.locator('#exercise iframe').get_attribute('src')
         assert src.endswith('/ma-boussole-bien-etre/' + path), src
         c.close()

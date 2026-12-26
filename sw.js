@@ -1,8 +1,9 @@
 /* Mon PCC — service worker : fonctionnement hors connexion.
    Il ne met en cache que les fichiers de l'application, jamais les données du plan. */
-const CACHE = 'mon-pcc-v2.29.0';
+const CACHE = 'mon-pcc-v2.30.0';
 // Le stockage du navigateur est commun à tous les sites de la même adresse (dont Ma boussole bien-être) :
 // à la mise à jour, on ne supprime que les anciennes versions de Mon PCC.
+const BOUSSOLE = new URL('../ma-boussole-bien-etre/', location.href).pathname;
 const isOldCache = (k) => k.startsWith('mon-pcc-') && k !== CACHE;
 const FILES = [
   './', './index.html', './css/style.css',
@@ -26,6 +27,9 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  // Ma boussole a ses propres caches : ne pas y toucher, sinon ses sons sont gardés en double
+  // et la liste des sons, gardée ici, ne signale plus les nouveautés
+  if (new URL(req.url).pathname.startsWith(BOUSSOLE)) return;
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }

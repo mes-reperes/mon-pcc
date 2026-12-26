@@ -81,6 +81,53 @@ export async function offlineStatus() {
   return st;
 }
 
+/** Langues dont les exercices ont été préparés hors connexion (ex. « fr,en ») */
+const READY = 'monpcc.exOffline';
+const readyLangs = () => { try { return (localStorage.getItem(READY) || '').split(',').filter(Boolean); } catch { return []; } };
+const contentLang = () => (LANG === 'en' ? 'en' : 'fr');
+/** Pages et textes anglais à garder (les pages françaises le sont par Ma boussole) */
+const pagesEn = () => [BOUSSOLE_BASE + '_i18n/en/messages.json', ...EX.map((e) => BOUSSOLE_BASE + 'en/' + e.path)];
+const soundList = async () => (await (await fetch(BOUSSOLE_BASE + `audios/offline-${contentLang()}.json`, { cache: 'no-store' })).json()).files || [];
+
+/**
+ * Fichiers à télécharger pour que tout marche sans connexion : { missing, prepared, print }.
+ * `prepared` : la personne avait préparé le mode hors connexion dans cette langue (sinon, rien à lui signaler).
+ * `print` : empreinte de la liste, pour masquer le message jusqu'aux prochaines nouveautés.
+ * null si rien n'est gardé, ou si la liste ne peut pas être lue (sans connexion).
+ */
+export async function offlineNews() {
+  try {
+    if (!(await caches.has('mbb-audios'))) return null;
+    const have = new Set((await (await caches.open('mbb-audios')).keys()).map((r) => r.url));
+    // Préparé avant que Mon PCC ne le note : presque toutes les visualisations sont gardées,
+    // ce qui n'arrive guère en les écoutant une à une (63 fichiers par langue)
+    const scenes = [...have].filter((u) => u.includes(`/peaceful-visualization/${contentLang()}/`)).length;
+    const prepared = readyLangs().includes(contentLang()) || scenes >= 55;
+    const files = await soundList();
+    let missing = files.filter((f) => !have.has(BOUSSOLE_BASE + f)).length;
+    if (LANG === 'en') {
+      const pages = new Set((await caches.has(PAGES_EN)) ? (await (await caches.open(PAGES_EN)).keys()).map((r) => r.url) : []);
+      missing += pagesEn().filter((u) => !pages.has(u)).length;
+    }
+    let h = 0;
+    for (const c of contentLang() + files.join()) h = (h * 31 + c.charCodeAt(0)) | 0;
+    return { missing, prepared, print: String(h) };
+  } catch { return null; }
+}
+
+/** Demande à Ma boussole de prendre sa dernière version, et attend qu'elle soit prête (pages françaises) */
+async function updateBoussole(reg) {
+  try { await reg.update(); } catch { return; }
+  const sw = reg.installing;
+  if (!sw) return;
+  await new Promise((resolve) => {
+    const end = () => { if (sw.state !== 'installing') resolve(); };
+    sw.addEventListener('statechange', end);
+    setTimeout(resolve, 60000);
+    end();
+  });
+}
+
 /**
  * Charge Ma boussole dans un cadre invisible (installe son service worker et ses pages),
  * puis télécharge les sons (et, en anglais, les pages anglaises). onProgress({ step, done, total }).
@@ -98,22 +145,20 @@ export async function prepareOffline(onProgress = () => {}) {
     const t0 = Date.now();
     for (;;) {
       const reg = await navigator.serviceWorker.getRegistration(BOUSSOLE_SCOPE);
-      if (reg?.active && new URL(reg.scope).pathname === BOUSSOLE_SCOPE) break;
+      if (reg?.active && new URL(reg.scope).pathname === BOUSSOLE_SCOPE) { await updateBoussole(reg); break; }
       if (Date.now() - t0 > 180000) throw new Error('timeout');
       await new Promise((r) => setTimeout(r, 1000));
     }
     // Pages et textes anglais (les pages françaises sont déjà en mémoire)
     if (LANG === 'en') {
       const pages = await caches.open(PAGES_EN);
-      const urls = [BOUSSOLE_BASE + '_i18n/en/messages.json', ...EX.map((e) => BOUSSOLE_BASE + 'en/' + e.path)];
-      for (const url of urls) {
+      for (const url of pagesEn()) {
         const res = await fetch(url, { cache: 'no-store' });
         if (res.ok) await pages.put(url, res);
       }
     }
     // Sons et narrations dans la langue de Mon PCC
-    const list = await (await fetch(BOUSSOLE_BASE + `audios/offline-${LANG === 'en' ? 'en' : 'fr'}.json`, { cache: 'no-store' })).json();
-    const files = list.files || [];
+    const files = await soundList();
     const cache = await caches.open('mbb-audios');
     let done = 0;
     onProgress({ step: 'audios', done, total: files.length });
@@ -131,6 +176,7 @@ export async function prepareOffline(onProgress = () => {}) {
       }
     };
     await Promise.all([worker(), worker(), worker()]);
+    try { localStorage.setItem(READY, [...new Set([...readyLangs(), contentLang()])].join()); } catch { /* ignoré */ }
     return files.length;
   } finally {
     frame.remove();

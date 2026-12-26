@@ -650,6 +650,82 @@ def boussole_exercises(ctx, page, errors):
         c.close()
 
 
+@test
+def new_offline_sounds_are_announced(ctx, page, errors):
+    """Nouveaux sons : signalés à qui avait préparé le mode hors connexion, téléchargés à la demande, masquables."""
+    for opts, version, lang, title in ((FR, 'adulte', 'fr', 'Nouveautés dans les exercices'), (EN, 'ado', 'en', 'New in the exercises')):
+        c = ctx.browser.new_context(**opts, viewport={'width': 390, 'height': 844}, service_workers='block')
+        old = [f'audios/peaceful-visualization/{lang}/s{i}.mp3' for i in range(63)]
+        files = old + ['audios/nature-sounds/a.mp3', 'audios/nature-sounds/b.mp3']
+        asked = []
+
+        def boussole(r):
+            asked.append(r.request.url)
+            if r.request.url.endswith('.json'):
+                r.fulfill(json={'files': files})
+            else:
+                r.fulfill(content_type='text/html', body='x')
+        c.route('**/ma-boussole-bien-etre/**', boussole)
+        p = c.new_page()
+        p.on('pageerror', lambda e: errors.append(str(e)))
+        seed(p, {'version': version, 'difficultes': ['x']})
+        p.wait_for_timeout(300)
+        assert p.locator('#nouveaux-sons').count() == 0 and not asked, 'rien à signaler, rien de demandé'
+        put = """async (list) => { const c = await caches.open('mbb-audios');
+            for (const f of list) await c.put(new URL('../ma-boussole-bien-etre/' + f, location.origin + location.pathname), new Response('x')); }"""
+        # quelques sons écoutés en ligne : le mode hors connexion n'a pas été préparé
+        p.evaluate(put, old[:20])
+        p.reload()
+        p.wait_for_timeout(300)
+        assert p.locator('#nouveaux-sons').count() == 0
+        # préparé avant l'ajout des nouveaux sons
+        p.evaluate(put, old)
+        p.reload()
+        p.wait_for_selector('#nouveaux-sons')
+        assert title in p.inner_text('#nouveaux-sons')
+        assert not [u for u in asked if u.endswith('.mp3')], 'aucun téléchargement sans accord'
+        p.click('[data-act=ex-news-hide]')
+        wait_until(p, "!document.querySelector('#nouveaux-sons')")
+        p.goto(BASE + '#/boite-outils')
+        p.wait_for_timeout(300)
+        assert p.locator('#nouveaux-sons').count() == 0
+        # d'autres nouveautés : le message revient ; il peut aussi être réaffiché dans les Réglages
+        files.append('audios/nature-sounds/c.mp3')
+        p.reload()
+        p.wait_for_selector('#nouveaux-sons')
+        p.click('[data-act=ex-news-hide]')
+        p.goto(BASE + '#/reglages')
+        assert ('Nouveautés dans' if lang == 'fr' else 'New content') in p.inner_text('#avertissements')
+        p.click('[data-act=warnings-reset]')
+        p.goto(BASE + '#/boite-outils')
+        p.wait_for_selector('#nouveaux-sons')
+        # téléchargement demandé (service worker de Ma boussole simulé)
+        p.evaluate("""() => { const scope = new URL('../ma-boussole-bien-etre/', location.origin + location.pathname).href;
+            navigator.serviceWorker.getRegistration = async () => ({ active: {}, scope, update: async () => {} }); }""")
+        p.click('#nouveaux-sons [data-act=ex-offline]')
+        wait_until(p, "!document.querySelector('#nouveaux-sons')")
+        assert sorted(u.rsplit('/', 1)[1] for u in asked if u.endswith('.mp3')) == ['a.mp3', 'b.mp3', 'c.mp3']
+        assert p.evaluate("localStorage.getItem('monpcc.exOffline')") == lang
+        c.close()
+
+
+@test
+def service_worker_leaves_boussole_alone(ctx, page, errors):
+    """Mon PCC ne garde pas les fichiers de Ma boussole dans son propre cache (doublons, liste périmée)."""
+    page.goto(BASE)
+    page.evaluate("async () => { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; }")
+    wait_until(page, '!!navigator.serviceWorker.controller')
+    kept = page.evaluate("""async () => {
+        await fetch('../ma-boussole-bien-etre/audios/offline-fr.json').catch(() => {});
+        await fetch('README.md');
+        await new Promise((r) => setTimeout(r, 300));
+        const out = [];
+        for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) out.push(r.url);
+        return out; }""")
+    assert any(u.endswith('README.md') for u in kept), 'le service worker doit être actif'
+    assert not [u for u in kept if 'ma-boussole' in u], kept
+
+
 def serve_site(c, moved=True):
     """Sert le dépôt local aux deux adresses publiques, avec le changement d'adresse activé."""
     import mimetypes, os

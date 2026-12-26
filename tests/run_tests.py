@@ -623,6 +623,30 @@ def update_keeps_other_sites_caches(ctx, page, errors):
     assert {'mbb-audios', 'workbox-precache-v2-boussole'} <= set(keys), keys
 
 
+@test
+def body_scan_exercise(ctx, page, errors):
+    """Le scan corporel s'ajoute à la boîte à outils et s'ouvre dans la bonne langue (adulte et ado)."""
+    for opts, version, name, path in ((FR, 'adulte', 'Scan corporel', 'body-scan/'), (EN, 'ado', 'Body Scan', 'en/body-scan/')):
+        c = ctx.browser.new_context(**opts, viewport={'width': 390, 'height': 844}, service_workers='block')
+        c.route('**/ma-boussole-bien-etre/**', lambda r: r.fulfill(content_type='text/html', body='<p>exercice</p>'))
+        p = c.new_page()
+        p.on('pageerror', lambda e: errors.append(str(e)))
+        seed(p, {'version': version, 'difficultes': ['x']})
+        p.goto(BASE + '#/boite-outils')
+        p.click('[data-act=tb-exercises]')
+        row = p.locator('.ex-row[data-ex=body-scan]')
+        assert name in row.inner_text(), row.inner_text()
+        row.click()
+        assert p.locator('.ex-row[data-ex=body-scan]').get_attribute('aria-pressed') == 'true'
+        p.click('#modal [data-x=close]')
+        p.goto(BASE + '#/plan')
+        p.goto(BASE + '#/boite-outils')
+        p.locator('[data-act=exercise-open][data-ex=body-scan]').click()
+        src = p.locator('#exercise iframe').get_attribute('src')
+        assert src.endswith('/ma-boussole-bien-etre/' + path), src
+        c.close()
+
+
 def serve_site(c, moved=True):
     """Sert le dépôt local aux deux adresses publiques, avec le changement d'adresse activé."""
     import mimetypes, os

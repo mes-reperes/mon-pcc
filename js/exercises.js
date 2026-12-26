@@ -28,7 +28,7 @@ const EX = [
   { id: 'body-scan', path: 'body-scan/', icon: '🧍', duration: '5-15 min',
     fr: { name: 'Scan corporel', desc: 'Porter attention à chaque zone du corps, avec une voix au choix.' },
     en: { name: 'Body Scan', desc: 'Bring your attention to each area of the body, with a choice of voices.' } },
-  { id: 'peaceful-visualization', path: 'peaceful-visualization/', icon: '🏞', duration: '3 min',
+  { id: 'peaceful-visualization', path: 'peaceful-visualization/', icon: '🏞', duration: '2 min',
     fr: { name: 'Visualisation apaisante', desc: 'Se laisser guider vers un lieu calme, avec une voix.' },
     en: { name: 'Peaceful Visualization', desc: 'Let a voice guide you to a calm place.' } },
   { id: 'self-compassion', path: 'self-compassion/', icon: '💛', duration: '3-5 min',

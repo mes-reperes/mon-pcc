@@ -12,7 +12,7 @@ import { buildPlanPdf } from './planpdf.js';
 import { buildSummaryPdf } from './summary.js';
 import { COUNTRIES, countryData, localExample } from './resources.js';
 import { parseEmbed, fetchTitle } from './embed.js';
-import { exercises, exerciseById, exerciseUrl, offlineStatus, prepareOffline } from './exercises.js';
+import { exercises, exerciseById, exerciseUrl, offlineStatus, offlineNews, prepareOffline } from './exercises.js';
 import { NEW_BASE, TO_CLEAN, isOldSite, moving, transferred, markTransferred, clearTransferred, sendPlan, waitForPlan, answer, storePlan } from './move.js';
 import { renderCrisisCard, toJpeg, crisisCardPdf } from './crisiscard.js';
 import { renderWallpaper, toPng } from './lockscreen.js';
@@ -393,6 +393,7 @@ function renderHome() {
       </div>
     </section>
     ${remindersHTML()}
+    <div id="ex-news"></div>
     <section class="card">
       <h2>${tr('Les étapes', 'The steps')}</h2>
       ${stepsListHTML()}
@@ -400,6 +401,7 @@ function renderHome() {
     <p class="center"><a href="#/demarche">${tr('Revoir la démarche', 'Review how it works')}</a></p>
     ${emergencyNote()}
     ${toolboxHomeHTML()}`;
+  renderExerciseNews();
 }
 
 function stepsListHTML() {
@@ -1208,6 +1210,7 @@ function renderToolbox(fromStep) {
   app.innerHTML = `
     <h1>🧰 ${tr('Ma boîte à outils', 'My toolbox')}</h1>
     <p class="lead">${tr('Ce qui m’aide quand ça ne va pas : une photo qui m’apaise, une musique, une vidéo, un message vocal que je me suis enregistré quand j’allais bien, une citation, un lien utile…', 'What helps me when things are hard: a photo that calms me, music, a video, a voice message I recorded when I was feeling well, a quote, a useful link…')}</p>
+    <div id="ex-news"></div>
     ${items.length ? `<div class="kept-head"><h2 class="tb-mine">${tr('Mes éléments', 'My items')}</h2>${editToggleHTML('toolbox', tr('Modifier mes éléments', 'Edit my items'))}</div>
       ${editing.has('toolbox') ? `${foldersBarHTML()}<ol class="tb-list">${items.map((it, idx) => toolboxItemHTML(it, idx, items.length)).join('')}</ol>` : toolboxGridHTML(items)}` : `<p class="muted empty center">${tr('Ma boîte à outils est vide pour l’instant.', 'My toolbox is empty for now.')}</p>`}
     <section class="card tb-add">
@@ -1227,6 +1230,7 @@ function renderToolbox(fromStep) {
       ${fromStep ? `<a class="btn btn-ghost" href="#/etape/${stepIdx}">${tr(`← Retour à l’étape ${stepIdx + 1}`, `← Back to step ${stepIdx + 1}`)}</a>` : `<a class="btn btn-ghost" href="#/">${tr('← Accueil', '← Home')}</a>`}
     </div>`;
   fillMedia();
+  renderExerciseNews();
 }
 
 /** Grille d'affichage : éléments hors dossier, puis un bloc repliable par dossier */
@@ -2738,6 +2742,28 @@ function backupReminderHTML() {
     </section>`;
 }
 
+/* Nouveaux sons des exercices : signalés à qui avait préparé le mode hors connexion, jamais téléchargés
+   sans son accord (forfait mobile). Empreinte de la liste masquée dans localStorage : c'est propre au téléphone. */
+const EX_NEWS_HIDDEN = 'monpcc.exNewsHidden';
+
+async function renderExerciseNews() {
+  const slot = $('#ex-news');
+  if (!slot || isNative) return;
+  const news = await offlineNews();
+  let hidden = null;
+  try { hidden = localStorage.getItem(EX_NEWS_HIDDEN); } catch { /* ignoré */ }
+  if (!slot.isConnected) return;
+  slot.innerHTML = !news?.prepared || !news.missing || hidden === news.print ? '' : `<section class="note no-print reminder" id="nouveaux-sons">
+      <h2>🧘 ${tr('Nouveautés dans les exercices', 'New in the exercises')}</h2>
+      <p>${tr('J’ai préparé les exercices pour les utiliser sans connexion. Depuis, il y a du nouveau : pour l’avoir aussi sans connexion, je le télécharge sur ce téléphone, de préférence en wifi.', 'I prepared the exercises for offline use. Since then, there is something new: to have it offline too, I download it to this phone, preferably on Wi-Fi.')}</p>
+      <p class="small" role="status" data-ex-progress>${tr(`${news.missing} fichier${news.missing > 1 ? 's' : ''} à télécharger.`, `${news.missing} file${news.missing > 1 ? 's' : ''} to download.`)}</p>
+      <div class="reminder-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-act="ex-offline">${tr('Télécharger', 'Download')}</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="ex-news-hide" data-print="${esc(news.print)}">${tr('Masquer', 'Hide')}</button>
+      </div>
+    </section>`;
+}
+
 const remindersHTML = () => shareReminderHTML() + backupReminderHTML();
 
 /* ---------- PDF du plan (enregistrer / envoyer), protégé par code ---------- */
@@ -2874,8 +2900,13 @@ async function renderOfflineStatus() {
   const box = $('#ex-off-status');
   if (!box) return;
   const st = await offlineStatus();
+  const news = await offlineNews();
+  if (!box.isConnected) return;
   const btn = app.querySelector('[data-act="ex-offline"]');
-  if (st.sw && st.pages) {
+  if (st.sw && st.pages && news?.missing) {
+    box.innerHTML = `<strong>${news.prepared ? tr('Du nouveau à télécharger', 'Something new to download') : tr('Téléchargement incomplet', 'Download incomplete')}</strong>${tr(' :', ':')} ${tr(`il manque ${news.missing} fichier${news.missing > 1 ? 's' : ''} pour tout utiliser sans connexion.`, `${news.missing} file${news.missing > 1 ? 's are' : ' is'} missing to use everything offline.`)}`;
+    if (btn) btn.textContent = tr('↻ Mettre à jour les exercices hors connexion', '↻ Update offline exercises');
+  } else if (st.sw && st.pages) {
     box.innerHTML = `✓ <strong>${tr('Prêts hors connexion', 'Ready offline')}</strong>${tr(' :', ':')} ${tr(`${st.pages} fichiers de pages`, `${st.pages} page files`)}${st.audios ? tr(` et ${st.audios} sons`, ` and ${st.audios} sounds`) : ''}.`;
     if (btn) btn.textContent = tr('↻ Mettre à jour les exercices hors connexion', '↻ Update offline exercises');
   } else box.textContent = tr('Pas encore téléchargés sur ce téléphone.', 'Not downloaded on this phone yet.');
@@ -2891,13 +2922,14 @@ function hiddenWarnings() {
   if (installPref() && !isStandalone()) h.push(tr('Bandeau proposant d’installer l’application', 'Banner offering to install the app'));
   if (plan?.data?.suivi?.diffusionMasquee) h.push(tr('Rappel de transmettre à nouveau mon plan', 'Reminder to share my plan again'));
   if (Date.parse(plan?.data?.suivi?.sauvegardePlusTard || '') > Date.now()) h.push(tr('Rappel de sauvegarde', 'Backup reminder'));
+  if (ls(EX_NEWS_HIDDEN)) h.push(tr('Nouveautés dans les exercices hors connexion', 'New content in the offline exercises'));
   if (ss('monpcc.contactsOk')) h.push(tr('Information avant d’ouvrir mes contacts', 'Information before opening my contacts'));
   if (ss('monpcc.shareOk')) h.push(tr('Avertissement avant d’envoyer mon plan', 'Warning before sending my plan'));
   return h;
 }
 
 function resetWarnings() {
-  try { localStorage.removeItem(EMBED_OK); } catch { /* ignoré */ }
+  try { localStorage.removeItem(EMBED_OK); localStorage.removeItem(EX_NEWS_HIDDEN); } catch { /* ignoré */ }
   try { sessionStorage.removeItem('monpcc.contactsOk'); sessionStorage.removeItem('monpcc.shareOk'); } catch { /* ignoré */ }
   if (plan?.data?.masquerNoteMineur) { delete plan.data.masquerNoteMineur; scheduleSave(false); }
   if (plan?.data?.suivi) { delete plan.data.suivi.diffusionMasquee; delete plan.data.suivi.sauvegardePlusTard; scheduleSave(false); }
@@ -3076,7 +3108,7 @@ function renderPrivacy() {
         <li>${tr('Aucun cookie, aucune mesure d’audience, aucune publicité, aucune police ou ressource chargée depuis un autre site (sauf les vidéos et musiques que je choisis de lire, voir ci-dessous).', 'No cookies, no analytics, no ads, no fonts or resources loaded from other sites (except videos and music I choose to play, see below).')}</li>
         <li>${tr('Quand j’enregistre ou j’envoie mon plan en PDF, je peux le <strong>protéger par un code</strong> (chiffrement AES-256) : sans ce code, le fichier ne peut pas être ouvert. Mon PCC ne conserve pas ce code.', 'When I save or send my plan as a PDF, I can <strong>protect it with a code</strong> (AES-256 encryption): without the code, the file cannot be opened. Mon PCC does not keep the code.')}</li>
         <li>${tr('Si j’ajoute à ma boîte à outils un lien vers une vidéo ou une musique (YouTube, Spotify…), Mon PCC demande son <strong>titre</strong> au site concerné lors de l’ajout. Le contenu n’est lu dans l’application que si je touche « Lire ici », après un avertissement : mon téléphone se connecte alors à ce site, comme si j’ouvrais le lien. Mon plan n’est jamais transmis.', 'If I add a link to a video or music (YouTube, Spotify…) to my toolbox, Mon PCC asks that site for its <strong>title</strong> when it is added. The content only plays in the app if I tap “Play here”, after a warning: my phone then connects to that site, as if I opened the link. My plan is never sent.')}</li>
-        <li>${tr('Les <strong>exercices</strong> de la boîte à outils viennent de Ma boussole bien-être, hébergée sur le même site que Mon PCC : aucun autre site n’est contacté, et rien de mon plan n’est transmis. Je peux les télécharger pour les utiliser sans connexion (Réglages).', 'The toolbox <strong>exercises</strong> come from Ma boussole bien-être, hosted on the same site as Mon PCC: no other site is contacted, and nothing from my plan is sent. I can download them to use offline (Settings).')}</li>
+        <li>${tr('Les <strong>exercices</strong> de la boîte à outils viennent de Ma boussole bien-être, hébergée sur le même site que Mon PCC : aucun autre site n’est contacté, et rien de mon plan n’est transmis. Je peux les télécharger pour les utiliser sans connexion (Réglages) ; dans ce cas, Mon PCC regarde sur ce site s’il y a du nouveau à télécharger.', 'The toolbox <strong>exercises</strong> come from Ma boussole bien-être, hosted on the same site as Mon PCC: no other site is contacted, and nothing from my plan is sent. I can download them to use offline (Settings); if so, Mon PCC checks on that site whether there is something new to download.')}</li>
         <li>${tr('Les photos, vidéos et sons de ma <strong>boîte à outils</strong> restent sur ce téléphone (chiffrés si j’ai mis un code). Ils ne figurent jamais dans le plan imprimé ou envoyé : seuls leurs titres et les liens y apparaissent.', 'The photos, videos and sounds in my <strong>toolbox</strong> stay on this phone (encrypted if I set a code). They never appear in the printed or sent plan: only their titles and links do.')}</li>
         <li>${tr('Si mon téléphone le permet, je peux <strong>choisir des contacts</strong> dans mon carnet : seuls ceux que je coche sont ajoutés (nom et numéro), le reste de mon carnet n’est jamais lu.', 'If my phone allows it, I can <strong>choose contacts</strong> from my address book: only the ones I tick are added (name and number); the rest of my address book is never read.')}</li>
         <li>${tr('Je peux <strong>protéger</strong> mon plan par un code (chiffrement AES-256) et <strong>tout effacer</strong> à tout moment dans les Réglages.', 'I can <strong>protect</strong> my plan with a code (AES-256 encryption) and <strong>delete everything</strong> at any time in Settings.')}</li>
@@ -3719,7 +3751,7 @@ document.addEventListener('click', async (e) => {
       break;
     case 'exercise-open': openExercise(btn.dataset.ex); break;
     case 'ex-offline': {
-      const box = $('#ex-off-status');
+      const box = btn.closest('section')?.querySelector('#ex-off-status, [data-ex-progress]');
       btn.disabled = true;
       try {
         const n = await prepareOffline((p) => {
@@ -3732,8 +3764,14 @@ document.addEventListener('click', async (e) => {
       }
       btn.disabled = false;
       renderOfflineStatus();
+      renderExerciseNews();
       break;
     }
+    case 'ex-news-hide':
+      try { localStorage.setItem(EX_NEWS_HIDDEN, btn.dataset.print); } catch { /* ignoré */ }
+      renderExerciseNews();
+      toast(tr('Message masqué jusqu’aux prochaines nouveautés.', 'Message hidden until there is something new.'));
+      break;
     case 'lightbox':
       lb = { idx: i, k: +btn.dataset.k || 0 };
       showLightbox();

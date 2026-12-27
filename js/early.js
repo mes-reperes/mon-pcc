@@ -1,4 +1,5 @@
 /* Capte au plus tôt l'autorisation d'installation (Android), avant le chargement de l'application.
+   Applique aussi le thème clair ou sombre avant l'affichage, pour éviter un flash de l'autre thème.
    Choisit aussi tout de suite la langue de la page et du manifeste (installation en anglais ou en français). */
 (function () {
   var lang = null;
@@ -16,6 +17,19 @@
     var m = document.querySelector('link[rel="manifest"]');
     if (m) m.setAttribute('href', 'manifest-en.webmanifest');
   }
+})();
+
+/* Thème : choix des Réglages (monpcc.theme), sinon celui de l'appareil, suivi s'il change (data-theme, voir style.css) */
+(function () {
+  var dark = matchMedia('(prefers-color-scheme: dark)');
+  var choice = null;
+  function show() {
+    document.documentElement.dataset.theme = choice === 'dark' || (choice !== 'light' && dark.matches) ? 'dark' : 'light';
+  }
+  try { choice = localStorage.getItem('monpcc.theme'); } catch (e) { /* stockage indisponible */ }
+  window.__pccTheme = function (value) { choice = value; show(); };
+  if (dark.addEventListener) dark.addEventListener('change', show);
+  show();
 })();
 
 window.addEventListener('beforeinstallprompt', function (e) {

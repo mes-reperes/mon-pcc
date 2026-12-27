@@ -116,6 +116,22 @@ def english_version(ctx, page, errors):
 
 
 @test
+def french_helplines_up_to_date(ctx, page, errors):
+    """Horaires vérifiés le 27 décembre 2026 ; le 3020 n'est plus proposé (3018, numéro unique du harcèlement)."""
+    for lang, always, evening, eleven in (('fr-FR', '24 h/24', 'de 9 h à 23 h', 'de 8 h à 23 h'),
+                                          ('en-GB', '24/7', '9 am to 11 pm', '8 am to 11 pm')):
+        c = ctx.browser.new_context(locale=lang, timezone_id='Europe/Paris', viewport={'width': 390, 'height': 844})
+        p = c.new_page()
+        p.on('pageerror', lambda e: errors.append(str(e)))
+        p.goto(BASE + '#/ressources')
+        for tel, hours in (('3919', always), ('3018', evening), ('0980980930', eleven), ('0800231313', eleven), ('0974751313', eleven)):
+            item = p.locator('.res-item', has=p.locator(f'a[href="tel:{tel}"]')).inner_text()
+            assert hours in item, f'{tel} ({lang}) : {item}'
+        assert not p.locator('a[href="tel:3020"]').count(), '3020 retiré'
+        c.close()
+
+
+@test
 def accessibility_off_by_default(ctx, page, errors):
     page.goto(BASE)
     page.click('[data-act=start][data-v=adulte]')

@@ -2,7 +2,7 @@
  * Mon PCC — ressources d'aide par pays.
  *
  * Numéros, horaires et publics vérifiés sur les sites officiels des services
- * ou des autorités de santé (France : 26 octobre 2026 ; autres pays : 28 octobre 2026).
+ * ou des autorités de santé (France : 27 décembre 2026 ; autres pays : 28 octobre 2026).
  * Les horaires pouvant évoluer, revérifier à chaque mise à jour du projet.
  *
  * Textes bilingues : { fr, en }. tel = numéro à appeler ; sms + smsBody = service par SMS.
@@ -16,7 +16,7 @@ export const COUNTRIES = {
     flag: '🇫🇷',
     name: { fr: 'France', en: 'France' },
     inName: { fr: 'en France', en: 'in France' },
-    checked: { fr: '26 octobre 2026', en: '26 October 2026' },
+    checked: { fr: '27 décembre 2026', en: '27 December 2026' },
     record: 'mes',
     emergency: {
       text: {
@@ -81,18 +81,17 @@ export const COUNTRIES = {
       {
         id: 'addictions', icon: '🧭', title: { fr: 'Addictions', en: 'Addictions' },
         items: [
-          { name: 'Alcool Info Service', tel: '0 980 980 930', hours: { fr: 'Tous les jours de 8 h à 2 h', en: 'Every day from 8 am to 2 am' }, url: 'https://www.alcool-info-service.fr/', desc: { fr: 'Anonyme, appel non surtaxé.', en: 'Anonymous, standard call rate.' } },
-          { name: 'Drogues Info Service', tel: '0 800 23 13 13', hours: { fr: 'Tous les jours de 8 h à 2 h', en: 'Every day from 8 am to 2 am' }, url: 'https://www.drogues-info-service.fr/', desc: { fr: 'Anonyme et gratuit.', en: 'Anonymous and free.' } },
-          { name: 'Joueurs Info Service', tel: '09 74 75 13 13', hours: { fr: 'Tous les jours de 8 h à 2 h', en: 'Every day from 8 am to 2 am' }, url: 'https://www.joueurs-info-service.fr/', desc: { fr: 'Anonyme, appel non surtaxé.', en: 'Anonymous, standard call rate.' } },
+          { name: 'Alcool Info Service', tel: '0 980 980 930', hours: { fr: 'Tous les jours de 8 h à 23 h', en: 'Every day from 8 am to 11 pm' }, url: 'https://www.alcool-info-service.fr/', desc: { fr: 'Anonyme, appel non surtaxé.', en: 'Anonymous, standard call rate.' } },
+          { name: 'Drogues Info Service', tel: '0 800 23 13 13', hours: { fr: 'Tous les jours de 8 h à 23 h', en: 'Every day from 8 am to 11 pm' }, url: 'https://www.drogues-info-service.fr/', desc: { fr: 'Anonyme et gratuit.', en: 'Anonymous and free.' } },
+          { name: 'Joueurs Info Service', tel: '09 74 75 13 13', hours: { fr: 'Tous les jours de 8 h à 23 h', en: 'Every day from 8 am to 11 pm' }, url: 'https://www.joueurs-info-service.fr/', desc: { fr: 'Anonyme, appel non surtaxé.', en: 'Anonymous, standard call rate.' } },
         ],
       },
       {
         id: 'violences', icon: '🛡', title: { fr: 'Violences et harcèlement', en: 'Violence and harassment' },
         items: [
-          { name: 'Violences Femmes Info', tel: '3919', hours: { fr: 'Du lundi au vendredi de 9 h à 22 h ; week-ends et jours fériés de 9 h à 18 h', en: 'Monday to Friday 9 am to 10 pm; weekends and bank holidays 9 am to 6 pm' }, desc: { fr: 'Pour les femmes victimes de violences, leur entourage et les professionnel·les.', en: 'For women experiencing violence, their friends and family, and professionals.' } },
+          { name: 'Violences Femmes Info', tel: '3919', hours: H24, desc: { fr: 'Pour les femmes victimes de violences, leur entourage et les professionnel·les.', en: 'For women experiencing violence, their friends and family, and professionals.' } },
           { name: { fr: 'Enfance en danger', en: 'Children at risk' }, tel: '119', hours: H24, desc: { fr: 'Pour les victimes ou témoins de violences envers un enfant. Gratuit, possible anonymement ; tchat pour les moins de 21 ans.', en: 'For victims or witnesses of violence against a child. Free, can be anonymous; chat for under-21s.' } },
-          { name: { fr: '3018 — violences numériques', en: '3018 — online violence' }, tel: '3018', hours: { fr: '6 jours sur 7 de 9 h à 20 h', en: '6 days a week, 9 am to 8 pm' }, url: 'https://www.3018.fr/', desc: { fr: 'Cyberharcèlement et violences en ligne. Aussi par tchat, Messenger ou WhatsApp. Gratuit, anonyme et confidentiel.', en: 'Cyberbullying and online violence. Also by chat, Messenger or WhatsApp. Free, anonymous and confidential.' } },
-          { name: { fr: '3020 — harcèlement à l’école', en: '3020 — bullying at school' }, tel: '3020', hours: { fr: 'Du lundi au vendredi de 9 h à 20 h, le samedi de 9 h à 18 h', en: 'Monday to Friday 9 am to 8 pm, Saturday 9 am to 6 pm' }, desc: { fr: 'Pour les victimes ou témoins de harcèlement scolaire.', en: 'For victims or witnesses of bullying at school.' } },
+          { name: { fr: '3018 — harcèlement et violences numériques', en: '3018 — bullying and online violence' }, tel: '3018', hours: { fr: 'Tous les jours de 9 h à 23 h', en: 'Every day from 9 am to 11 pm' }, url: 'https://www.3018.fr/', desc: { fr: 'Harcèlement à l’école, cyberharcèlement et violences en ligne : pour les jeunes, leurs parents et les témoins. Aussi par tchat. Gratuit, anonyme et confidentiel.', en: 'Bullying at school, cyberbullying and online violence: for young people, parents and witnesses. Also by chat. Free, anonymous and confidential.' } },
         ],
       },
       {

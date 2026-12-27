@@ -655,7 +655,7 @@ def new_offline_sounds_are_announced(ctx, page, errors):
     """Nouveaux sons : signalés à qui avait préparé le mode hors connexion, téléchargés à la demande, masquables."""
     for opts, version, lang, title in ((FR, 'adulte', 'fr', 'Nouveautés dans les exercices'), (EN, 'ado', 'en', 'New in the exercises')):
         c = ctx.browser.new_context(**opts, viewport={'width': 390, 'height': 844}, service_workers='block')
-        old = [f'audios/peaceful-visualization/{lang}/s{i}.mp3' for i in range(63)]
+        old = [f'audios/peaceful-visualization/{lang}/lieu{i // 7}/0{i % 7 + 1}.mp3' for i in range(63)]
         files = old + ['audios/nature-sounds/a.mp3', 'audios/nature-sounds/b.mp3']
         asked = []
 

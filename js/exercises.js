@@ -28,7 +28,7 @@ const EX = [
   { id: 'body-scan', path: 'body-scan/', icon: '🧍', duration: '5-15 min',
     fr: { name: 'Scan corporel', desc: 'Porter attention à chaque zone du corps, avec une voix au choix.' },
     en: { name: 'Body Scan', desc: 'Bring your attention to each area of the body, with a choice of voices.' } },
-  { id: 'peaceful-visualization', path: 'peaceful-visualization/', icon: '🏞', duration: '2 min',
+  { id: 'peaceful-visualization', path: 'peaceful-visualization/', icon: '🏞', duration: '5 min',
     fr: { name: 'Visualisation apaisante', desc: 'Se laisser guider vers un lieu calme, avec une voix.' },
     en: { name: 'Peaceful Visualization', desc: 'Let a voice guide you to a calm place.' } },
   { id: 'self-compassion', path: 'self-compassion/', icon: '💛', duration: '3-5 min',
@@ -100,8 +100,9 @@ export async function offlineNews() {
     if (!(await caches.has('mbb-audios'))) return null;
     const have = new Set((await (await caches.open('mbb-audios')).keys()).map((r) => r.url));
     // Préparé avant que Mon PCC ne le note : presque toutes les visualisations sont gardées,
-    // ce qui n'arrive guère en les écoutant une à une (63 fichiers par langue)
-    const scenes = [...have].filter((u) => u.includes(`/peaceful-visualization/${contentLang()}/`)).length;
+    // ce qui n'arrive guère en les écoutant une à une (63 fichiers par langue, 01.mp3 à 07.mp3 ;
+    // les nouveaux, p01.mp3 à p16.mp3, ne comptent pas : quelques lieux écoutés suffiraient)
+    const scenes = [...have].filter((u) => u.includes(`/peaceful-visualization/${contentLang()}/`) && /\/\d+\.mp3$/.test(u)).length;
     const prepared = readyLangs().includes(contentLang()) || scenes >= 55;
     const files = await soundList();
     let missing = files.filter((f) => !have.has(BOUSSOLE_BASE + f)).length;

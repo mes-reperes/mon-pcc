@@ -1470,7 +1470,7 @@ function openExercise(id) {
   const el = $('#exercise');
   el.innerHTML = `<div class="xp-top"><button type="button" class="btn btn-ghost btn-sm xp-back" data-xp="close">✕ ${tr('Revenir à ma boîte à outils', 'Back to my toolbox')}</button>
       <span class="xp-title">${e.icon} ${esc(e.name)}</span></div>
-    <iframe class="xp-frame" src="${esc(exerciseUrl(e))}" title="${esc(e.name)}" allow="autoplay; fullscreen; screen-wake-lock"></iframe>
+    <iframe class="xp-frame" ${themePref() ? `name="theme-${themePref()}" ` : ''}src="${esc(exerciseUrl(e))}" title="${esc(e.name)}" allow="autoplay; fullscreen; screen-wake-lock"></iframe>
     <p class="xp-off" hidden>${isNative ? tr('Cet exercice n’a pas pu s’ouvrir : dans l’application, il a besoin d’une connexion Internet.', 'This exercise could not open: in the app, it needs an Internet connection.') : tr('Cet exercice n’a pas pu s’ouvrir. Sans connexion, il faut d’abord le préparer dans Réglages › Exercices hors connexion.', 'This exercise could not open. To use it offline, first prepare it in Settings › Offline exercises.')}</p>`;
   el.hidden = false;
   document.body.classList.add('no-scroll');
@@ -2511,10 +2511,13 @@ function talkNoteHTML(step) {
 }
 
 const TEXT_KEY = 'monpcc.text';
+const THEME_KEY = 'monpcc.theme'; // lu aussi par js/early.js, avant l'affichage
 const EASY_KEY = 'monpcc.easy';
 const TTS_KEY = 'monpcc.tts';
 const ttsOn = () => { try { return localStorage.getItem(TTS_KEY) === '1'; } catch { return false; } };
 const easyOn = () => { try { return localStorage.getItem(EASY_KEY) === '1'; } catch { return false; } };
+/** Thème choisi : 'light', 'dark' ou '' (celui de l'appareil) */
+const themePref = () => { try { const v = localStorage.getItem(THEME_KEY); return v === 'light' || v === 'dark' ? v : ''; } catch { return ''; } };
 const textSize = () => { try { return localStorage.getItem(TEXT_KEY) || 'm'; } catch { return 'm'; } };
 let talkMode = false; // mode entretien : texte agrandi, seulement pendant l'entretien (jamais enregistré)
 function applyTextSize(v = textSize()) {
@@ -2962,6 +2965,11 @@ function renderSettings() {
   app.innerHTML = `
     <h1>${tr('Réglages', 'Settings')}</h1>
     ${localeSectionHTML()}
+    <section class="card" id="theme">
+      <h2>🌓 ${tr('Thème', 'Theme')}</h2>
+      <div class="choice" role="radiogroup" aria-label="${tr('Thème', 'Theme')}">${[['', tr('Comme mon appareil', 'Same as my device')], ['light', tr('Clair', 'Light')], ['dark', tr('Sombre', 'Dark')]].map(([v, l]) => `<label class="radio"><input type="radio" name="theme" value="${v}" data-act="theme" ${themePref() === v ? 'checked' : ''}> <span>${l}</span></label>`).join('')}</div>
+      <p class="muted small">${tr('Les exercices de Ma boussole bien-être s’affichent dans le même thème. L’impression reste claire.', 'The Ma boussole bien-être exercises use the same theme. Printing stays light.')}</p>
+    </section>
     <section class="card" id="accessibilite">
       <h2>♿ ${tr('Accessibilité', 'Accessibility')}</h2>
       <p class="muted small">${tr('Options désactivées par défaut, à activer selon mes besoins.', 'Options are off by default; I turn on the ones I need.')}</p>
@@ -4177,6 +4185,11 @@ document.addEventListener('change', async (e) => {
   if (act === 'easy') {
     try { if (e.target.checked) localStorage.setItem(EASY_KEY, '1'); else localStorage.removeItem(EASY_KEY); } catch { /* ignoré */ }
     toast(e.target.checked ? tr('Questions en facile à lire activées.', 'Easy-read questions on.') : tr('Questions officielles.', 'Official questions.'));
+    return;
+  }
+  if (act === 'theme') {
+    try { if (e.target.value) localStorage.setItem(THEME_KEY, e.target.value); else localStorage.removeItem(THEME_KEY); } catch { /* ignoré */ }
+    window.__pccTheme?.(e.target.value);
     return;
   }
   if (act === 'text-size') {

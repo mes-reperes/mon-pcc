@@ -20,8 +20,9 @@
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+/* Thème sombre : data-theme est posé par js/early.js. Jamais à l'impression. */
+@media not print {
+  :root[data-theme="dark"] {
     --brand: #6fb8ae;
     --on-brand: #0e1a19;
     --brand-ink: #9fd3cb;
@@ -365,7 +366,7 @@ body.no-scroll { overflow: hidden; }
 .xp-top { display: flex; align-items: center; gap: .6rem; padding: calc(.5rem + env(safe-area-inset-top)) .7rem .5rem; border-bottom: 1px solid var(--line); background: var(--card); }
 .xp-title { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .xp-back { flex: none; }
-.xp-frame { flex: 1; width: 100%; border: 0; background: #fff; }
+.xp-frame { flex: 1; width: 100%; border: 0; background: var(--bg); }
 .xp-off { margin: 0; padding: .8rem 1rem; background: var(--warn-bg); }
 .rec-time { font-size: 2rem; font-variant-numeric: tabular-nums; text-align: center; margin: .5rem 0; }
 
@@ -523,7 +524,7 @@ body.no-scroll { overflow: hidden; }
 .diff li { padding: .2rem .4rem; border-radius: 6px; margin: .15rem 0; }
 .diff-add { background: #e3f3e6; color: #1f5130; }
 .diff-del { background: #fbe7e4; color: #7a2a1f; text-decoration: line-through; }
-@media (prefers-color-scheme: dark) { .diff-add { background: #1f3a27; color: #cfe9d6; } .diff-del { background: #3e2420; color: #f2cdc6; } }
+@media not print { [data-theme="dark"] .diff-add { background: #1f3a27; color: #cfe9d6; } [data-theme="dark"] .diff-del { background: #3e2420; color: #f2cdc6; } }
 .versions li { margin: .3rem 0; }
 html[data-text="l"] { font-size: 115%; }
 html[data-text="xl"] { font-size: 132%; }

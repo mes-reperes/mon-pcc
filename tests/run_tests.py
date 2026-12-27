@@ -886,6 +886,49 @@ def texts_are_readable_in_light_and_dark(ctx, page, errors):
             c.close()
 
 
+@test
+def theme_can_be_chosen(ctx, page, errors):
+    """Thème de l'appareil par défaut, ou choix des Réglages, gardé et suivi par les exercices de Ma boussole."""
+    shown = "document.documentElement.dataset.theme + ' ' + getComputedStyle(document.body).backgroundColor"
+    look = {'light': 'light rgb(246, 244, 239)', 'dark': 'dark rgb(19, 26, 26)'}
+    for opts, version, scheme, labels in ((FR, 'adulte', 'light', ('Comme mon appareil', 'Clair', 'Sombre')),
+                                          (EN, 'ado', 'dark', ('Same as my device', 'Light', 'Dark'))):
+        other = 'dark' if scheme == 'light' else 'light'
+        c = ctx.browser.new_context(**opts, viewport={'width': 390, 'height': 844}, color_scheme=scheme, service_workers='block')
+        c.route('**/ma-boussole-bien-etre/**', lambda r: r.fulfill(content_type='text/html', body='<h1>Exercice</h1>'))
+        p = c.new_page()
+        p.on('pageerror', lambda e: errors.append(str(e)))
+        seed(p, {'version': version, 'boiteOutils': [{'kind': 'exercice', 'ex': 'grounding'}]})
+
+        def frame_name():
+            p.goto(BASE + '#/boite-outils')
+            p.click('[data-act=exercise-open]')
+            name = p.locator('.xp-frame').get_attribute('name')
+            p.click('[data-xp=close]')
+            return name
+
+        p.goto(BASE + '#/reglages')
+        assert [t.strip() for t in p.locator('#theme label').all_inner_texts()] == list(labels)
+        assert p.is_checked('#theme input[value=""]') and p.evaluate(shown) == look[scheme]
+        p.emulate_media(color_scheme=other)
+        wait_until(p, f"{shown} === '{look[other]}'")
+        p.emulate_media(color_scheme=scheme)
+        assert frame_name() is None, "sans choix, l'exercice suit l'appareil"
+        p.goto(BASE + '#/reglages')
+        p.check(f'#theme input[value={other}]')
+        assert p.evaluate(shown) == look[other], 'choix appliqué aussitôt'
+        p.reload()
+        assert p.is_checked(f'#theme input[value={other}]') and p.evaluate(shown) == look[other], 'choix gardé'
+        p.emulate_media(media='print')
+        assert p.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()") == '#1d2a2c', 'impression claire'
+        p.emulate_media(media='screen')
+        assert frame_name() == f'theme-{other}'
+        p.goto(BASE + '#/reglages')
+        p.check('#theme input[value=""]')
+        assert p.evaluate(shown) == look[scheme] and p.evaluate("localStorage.getItem('monpcc.theme')") is None
+        c.close()
+
+
 def main():
     failed = 0
     with sync_playwright() as pw:

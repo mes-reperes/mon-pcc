@@ -45,7 +45,7 @@ un·e professionnel·le qui l’accompagne et, si elle le souhaite, ses proches.
 - **Hors connexion** une fois installée.
 - **Guide d’installation** (`#/installer`) : iPhone et iPad (Safari, menu Partager, sauvegarde à exporter avant d’installer si le plan a été commencé dans Safari), Android ; accessible depuis le bandeau (« Guide pas à pas ») et les Réglages.
 - **Application Android** (APK) construite à partir du site, et projet iOS prêt (non publié sur l’App Store pour le moment) : voir [app/README.md](app/README.md).
-- **Accessibilité** : grandes zones tactiles, mode sombre, navigation clavier, lecteurs d’écran.
+- **Accessibilité** : grandes zones tactiles, thème clair ou sombre (celui de l’appareil, ou au choix dans les Réglages ; les exercices de Ma boussole le suivent), navigation clavier, lecteurs d’écran.
 
 ## Confidentialité (RGPD)
 
